@@ -47,3 +47,4 @@ backup-blogs-*.json
 
 # Pre-change dumps from scripts/repoint-internal-links.ts — full post bodies.
 backup-repoint-*.json
+backup-rebalance-*.json
