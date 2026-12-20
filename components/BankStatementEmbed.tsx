@@ -336,6 +336,9 @@ export default function BankStatementEmbed({
   const handleFormat = useCallback(
     async (format: AccountingFormat) => {
       if (grid.length === 0 || countTransactions(grid) === 0) return;
+      // Mirrors the render gate above: never write an accounting file from a
+      // page-layout extraction.
+      if (!isBankGrid(grid) || layoutFallback) return;
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -356,7 +359,7 @@ export default function BankStatementEmbed({
 
       trackFunnel("format_downloaded", { tool, variant: format });
     },
-    [grid, supabase, pendingKey, statement, truncated, tool, parts, file]
+    [grid, supabase, pendingKey, statement, truncated, tool, parts, file, layoutFallback]
   );
 
   return (
@@ -527,7 +530,17 @@ export default function BankStatementEmbed({
               )}
             </button>
           </div>
-          {countTransactions(grid) > 0 && (
+          {/*
+            `bank && !layoutFallback`: the accounting formats only make sense
+            for a real transaction table. When the statement extractor finds
+            nothing and the layout prompt answers instead (layoutFallback),
+            the grid is a copy of the page, and a QIF built from whatever
+            happens to sit in its first columns would be a garbage import.
+            Strict-ISO date matching used to hide these by accident; now that
+            the date reader accepts the shapes statements really print, the
+            guard has to be explicit.
+          */}
+          {bank && !layoutFallback && countTransactions(grid) > 0 && (
             <div className="mt-4">
               <p className="text-sm text-slate-600">
                 Or download for your accounting software:
