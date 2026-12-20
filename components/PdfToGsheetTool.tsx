@@ -33,8 +33,6 @@ export default function PdfToGsheetTool({
 }: PdfToGsheetToolProps) {
   const Heading = titleAs;
 
-  const Heading = titleAs;
-
   return (
     <div className={className}>
       {title && (
