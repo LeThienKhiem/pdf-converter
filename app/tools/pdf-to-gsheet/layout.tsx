@@ -18,8 +18,20 @@ const SITE = "https://www.invoicetodata.com";
  * Structured data lives in the layout because page.tsx is a client component,
  * where a ld+json tag would only be injected after hydration.
  *
- * HowTo and BreadcrumbList only — Google removed FAQ rich results in May 2026,
- * so FAQPage markup would be weight without effect.
+ * BreadcrumbList is the one that still earns a rich result here.
+ *
+ * HowTo is kept because it describes the page accurately for any consumer
+ * that reads structured data, but it produces nothing in Google: HowTo rich
+ * results were cut to desktop only in August 2023 and removed entirely that
+ * September, along with the documentation and the Search Console enhancement
+ * report. FAQPage is in the same state for a site like this one — since 2023
+ * it has been limited to well-known government and health sites.
+ *
+ * Noting it because three pages on this site had the comment "No FAQPage,
+ * Google removed FAQ rich results" sitting directly above a HowTo block,
+ * which reads as though HowTo were the live alternative. It is not. Do not
+ * add either one expecting an appearance change; Google's own guidance is
+ * that unused structured data is harmless but has no visible effect.
  */
 const howToSchema = {
   "@context": "https://schema.org",

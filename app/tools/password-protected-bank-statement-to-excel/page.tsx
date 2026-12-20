@@ -52,9 +52,18 @@ export const metadata: Metadata = {
 };
 
 /**
- * HowTo is one of the structured-data types Google still renders, unlike
- * FAQPage, which it removed entirely in May 2026 — so no FAQPage block here
- * even though the page carries questions and answers.
+ * BreadcrumbList is the one that still earns a rich result here.
+ *
+ * This comment used to claim HowTo was a type "Google still renders". It is
+ * not, and has not been since September 2023, when HowTo rich results were
+ * removed outright — a month after being cut to desktop only — together with
+ * the documentation and the Search Console enhancement report. FAQPage is in
+ * the same state for a site like this one: limited since 2023 to well-known
+ * government and health sites.
+ *
+ * The block stays because it describes the page accurately for anything else
+ * that reads structured data, and Google's guidance is that unused markup is
+ * harmless. But do not add either type expecting an appearance change.
  */
 const howToSchema = {
   "@context": "https://schema.org",
