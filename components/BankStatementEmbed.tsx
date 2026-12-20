@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileDown, FileUp, Loader2 } from "lucide-react";
+import { ExternalLink, FileDown, FileSpreadsheet, FileUp, Loader2 } from "lucide-react";
 import * as XLSX from "xlsx-js-style";
 import { canGuestConvert, incrementGuestUsage } from "@/lib/pdfUsage";
 import QuotaLimitModal, { type QuotaLimitVariant } from "@/components/QuotaLimitModal";
 import { createClient } from "@/lib/supabase/client";
-import { extractFileClient, PAID_MAX_BYTES, type GridData } from "@/lib/clientExtract";
+import { extractFileClient, PAID_MAX_BYTES, type GridData, type SignedPart } from "@/lib/clientExtract";
 import PdfPasswordPrompt from "@/components/PdfPasswordPrompt";
 import { FORMAT_LABELS, renderFormat, countTransactions, type AccountingFormat } from "@/lib/accountingFormats";
 import { prepareFile } from "@/lib/pdfPassword";
@@ -33,6 +33,12 @@ type ConverterEmbedProps = {
   noun?: string;
   dropLabel?: string;
   footnote?: string;
+  /**
+   * What the result becomes. "gsheet" makes Open in Google Sheets the main
+   * action (Excel stays available); the extraction, page gate and unlock flow
+   * are the same either way.
+   */
+  output?: "excel" | "gsheet";
 };
 
 /**
@@ -48,7 +54,9 @@ export default function BankStatementEmbed({
   noun = "statement",
   dropLabel,
   footnote,
+  output = "excel",
 }: ConverterEmbedProps) {
+  const toSheet = output === "gsheet";
   // Per-tool so a result stashed on one page is never restored on another.
   const pendingKey = `itd_pending_embed:${tool}`;
   const [file, setFile] = useState<File | null>(null);
@@ -57,6 +65,10 @@ export default function BankStatementEmbed({
   const [isDragging, setIsDragging] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [grid, setGrid] = useState<GridData>([]);
+  /** Signed server grids behind `grid` — what /api/gsheet accepts. */
+  const [parts, setParts] = useState<SignedPart[]>([]);
+  const [sheetUrl, setSheetUrl] = useState<string | null>(null);
+  const [creatingSheet, setCreatingSheet] = useState(false);
   const [statement, setStatement] = useState<StatementMeta | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [isPaidExtract, setIsPaidExtract] = useState(false);
@@ -85,6 +97,7 @@ export default function BankStatementEmbed({
     if (grids && grids[0]) {
       queueMicrotask(() => {
         setGrid(grids[0]!.grid);
+        setParts(grids[0]!.parts ?? []);
         setStatement(grids[0]!.statement ?? null);
         setTruncated(Boolean(grids[0]!.partial));
       });
@@ -108,6 +121,8 @@ export default function BankStatementEmbed({
       });
       if (outcome.ok) {
         setGrid(outcome.grid);
+        setParts(outcome.parts ?? []);
+        setSheetUrl(null);
         setStatement(outcome.statement ?? null);
         setLayoutFallback(Boolean(outcome.layoutFallback));
         setTruncated(false);
@@ -178,11 +193,13 @@ export default function BankStatementEmbed({
       return;
     }
     if (typeof window !== "undefined" && window.gtag) {
-      window.gtag("event", "click_convert", { target_format: "excel", source: "bank_embed" });
+      window.gtag("event", "click_convert", { target_format: toSheet ? "gsheet" : "excel", source: "bank_embed" });
     }
     setIsExtracting(true);
     setError(null);
     setGrid([]);
+    setParts([]);
+    setSheetUrl(null);
     setStatement(null);
 
     const outcome = await extractFileClient(file, tool, supabase);
@@ -190,6 +207,7 @@ export default function BankStatementEmbed({
       if (!session) incrementGuestUsage();
       setIsPaidExtract(outcome.source === "plan" || outcome.source === "credits");
       setGrid(outcome.grid);
+      setParts(outcome.parts ?? []);
       setStatement(outcome.statement ?? null);
       setLayoutFallback(Boolean(outcome.layoutFallback));
       setTruncated(Boolean(outcome.truncated));
@@ -225,7 +243,7 @@ export default function BankStatementEmbed({
       setError(outcome.error);
     }
     setIsExtracting(false);
-  }, [file, isExtracting, supabase, tool]);
+  }, [file, isExtracting, supabase, tool, toSheet]);
 
   // Back from sign-in after the guest limit: run the conversion they asked
   // for, on the stashed file, without a re-upload or a second click.
@@ -240,7 +258,7 @@ export default function BankStatementEmbed({
     // Download wall: viewing is free, downloading needs a (free) account.
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      savePendingResult(pendingKey, [{ name: "bank-statement", grid, statement, partial: truncated }]);
+      savePendingResult(pendingKey, [{ name: file?.name ?? "bank-statement", grid, statement, partial: truncated, parts }]);
       setModalVariant("download_signin");
       setShowModal(true);
       return;
@@ -255,15 +273,46 @@ export default function BankStatementEmbed({
     }
     XLSX.writeFile(wb, "bank-statement.xlsx");
     trackFunnel("excel_downloaded", { tool, variant: isPaidExtract ? "paid" : "free" });
-  }, [grid, isPaidExtract, supabase, pendingKey, tool, bank, check, file, statement, truncated]);
+  }, [grid, isPaidExtract, supabase, pendingKey, tool, bank, check, file, statement, truncated, parts]);
+
+  /** Put the result in a Google Sheet (signed-in only, like the Excel download). */
+  const handleOpenSheet = useCallback(async () => {
+    if (parts.length === 0 || creatingSheet) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      savePendingResult(pendingKey, [{ name: file?.name ?? "document", grid, statement, partial: truncated, parts }]);
+      setModalVariant("sheet_signin");
+      setShowModal(true);
+      return;
+    }
+    setCreatingSheet(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/gsheet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parts, fileName: file?.name }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && typeof json.copyUrl === "string") {
+        setSheetUrl(json.copyUrl);
+      } else {
+        setError(json?.error ?? "Couldn't create the Google Sheet. Download the Excel file instead.");
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    }
+    setCreatingSheet(false);
+  }, [parts, creatingSheet, supabase, pendingKey, file, grid, statement, truncated]);
 
   // Back from sign-in with a restored result: they had already clicked
-  // Download, so finish it rather than asking for a second click.
+  // Download (or Open in Google Sheets), so finish it rather than asking for
+  // a second click.
   useEffect(() => {
     if (!resumeDownload || resumedDownloadRef.current || grid.length === 0) return;
     resumedDownloadRef.current = true;
-    queueMicrotask(() => void handleDownload());
-  }, [resumeDownload, grid.length, handleDownload]);
+    queueMicrotask(() => void (toSheet && parts.length > 0 ? handleOpenSheet() : handleDownload()));
+  }, [resumeDownload, grid.length, handleDownload, handleOpenSheet, toSheet, parts.length]);
 
   const handleQuickBooks = useCallback(() => {
     if (grid.length === 0) return;
@@ -290,7 +339,7 @@ export default function BankStatementEmbed({
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        savePendingResult(pendingKey, [{ name: "bank-statement", grid, statement, partial: truncated }]);
+        savePendingResult(pendingKey, [{ name: file?.name ?? "bank-statement", grid, statement, partial: truncated, parts }]);
         setModalVariant("download_signin");
         setShowModal(true);
         return;
@@ -307,7 +356,7 @@ export default function BankStatementEmbed({
 
       trackFunnel("format_downloaded", { tool, variant: format });
     },
-    [grid, supabase, pendingKey, statement, truncated, tool]
+    [grid, supabase, pendingKey, statement, truncated, tool, parts, file]
   );
 
   return (
@@ -367,6 +416,8 @@ export default function BankStatementEmbed({
                 ? `Extracting batch ${unlockProgress.done + 1} of ${unlockProgress.total}…`
                 : `Extracting your ${noun}…`}
             </>
+          ) : toSheet ? (
+            "Convert to Google Sheets — Free"
           ) : (
             "Convert to Excel — Free"
           )}
@@ -407,7 +458,7 @@ export default function BankStatementEmbed({
           </div>
           {grid.length > PREVIEW_ROWS && (
             <p className="text-xs text-slate-500">
-              Showing {PREVIEW_ROWS} of {grid.length} rows — the download has all of them.
+              Showing {PREVIEW_ROWS} of {grid.length} rows — the {toSheet ? "sheet" : "download"} has all of them.
             </p>
           )}
           {pageNotice && (
@@ -420,11 +471,47 @@ export default function BankStatementEmbed({
               Unlock the full {noun} — $2 →
             </button>
           )}
+          {toSheet && sheetUrl && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3" role="status">
+              <a
+                href={sheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0F9D58] px-4 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-[#0b8043]"
+              >
+                <FileSpreadsheet className="h-5 w-5" aria-hidden />
+                Open your Google Sheet
+                <ExternalLink className="h-4 w-4" aria-hidden />
+              </a>
+              <p className="mt-2 text-xs text-emerald-900">
+                Google asks you to make a copy — that saves the sheet to your own Drive.
+              </p>
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
+            {toSheet && !sheetUrl && (
+              <button
+                type="button"
+                onClick={() => void handleOpenSheet()}
+                disabled={creatingSheet || parts.length === 0}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0F9D58] px-4 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-[#0b8043] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {creatingSheet ? (
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+                ) : (
+                  <FileSpreadsheet className="h-5 w-5" aria-hidden />
+                )}
+                {creatingSheet ? "Creating your sheet…" : "Open in Google Sheets"}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+              className={
+                toSheet
+                  ? "inline-flex items-center gap-2 rounded-xl border border-blue-600 bg-white px-4 py-3 font-semibold text-blue-700 transition-colors hover:bg-blue-50"
+                  : "inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+              }
             >
               <FileDown className="h-5 w-5" aria-hidden />
               Download Excel

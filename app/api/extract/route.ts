@@ -16,6 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { getSupabase } from "@/lib/supabase";
 import { analyzePdfPages, splitPdfBase64 } from "@/lib/pdfPages";
+import { signGrid } from "@/lib/sheetToken";
 import {
   BANK_CATEGORIZE_APPENDIX,
   BANK_SYSTEM_PROMPT,
@@ -511,6 +512,8 @@ export async function POST(request: Request) {
       categorized: categorize && !layoutFallback,
       statement,
       layoutFallback,
+      // Lets /api/gsheet put exactly this grid into a Google Sheet, and nothing else.
+      sheetToken: signGrid(data),
       truncated,
       pagesTotal,
       pagesExtracted,

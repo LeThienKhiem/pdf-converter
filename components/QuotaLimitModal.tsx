@@ -13,6 +13,7 @@ import { savePendingFile } from "@/lib/pendingFile";
 export type QuotaLimitVariant =
   | "guest"
   | "download_signin"
+  | "sheet_signin"
   | "out_of_credits"
   | "pro_feature"
   | "file_too_large"
@@ -29,6 +30,11 @@ const GUEST_VARIANT_COPY: Record<string, { icon: string; title: string; body: st
     icon: "📥",
     title: "Your File is Ready — Sign In to Download",
     body: "Previewing is free. Sign in with Google (one click, no credit card) to download the Excel file — you'll also get 3 free pages every month.",
+  },
+  sheet_signin: {
+    icon: "📊",
+    title: "Your Sheet is Ready — Sign In to Open It",
+    body: "Previewing is free. Sign in with Google (one click, no credit card) to open your data in Google Sheets — you'll also get 3 free pages every month.",
   },
 };
 
@@ -125,7 +131,7 @@ export default function QuotaLimitModal({
 
   if (!open) return null;
 
-  const isGuest = variant === "guest" || variant === "download_signin";
+  const isGuest = variant === "guest" || variant === "download_signin" || variant === "sheet_signin";
   const guestCopy = GUEST_VARIANT_COPY[variant] ?? GUEST_VARIANT_COPY.guest!;
   const canBuyWeekPass = !isGuest && Boolean(userId && PADDLE_PRICES.weekPass);
   // A paywall hit with no account: offer sign-in-then-pay in place rather

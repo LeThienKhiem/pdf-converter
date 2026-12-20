@@ -17,6 +17,8 @@ export const FUNNEL_EVENTS = [
   // Accounting import formats (QIF/OFX/IIF/Tally) — tracked separately from
   // the spreadsheet so the split between them is visible.
   "format_downloaded",
+  "sheet_created", // a Google Sheet was made from a result (recorded server-side by /api/gsheet)
+  "sheet_failed", // Google refused to create the sheet (server-side; drives the alert)
   "checkout_open", // Paddle overlay requested
   "checkout_loaded",
   "checkout_customer", // entered email / country

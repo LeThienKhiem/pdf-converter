@@ -151,7 +151,7 @@ export async function GET(request: Request) {
   // The guest cookie survives sign-in, so it keys one person across the
   // Google redirect; fall back to the account, then the IP.
   const fev = (funnelRes.data ?? []) as Row[];
-  const SIGNIN_VARIANTS = new Set(["guest", "download_signin"]);
+  const SIGNIN_VARIANTS = new Set(["guest", "download_signin", "sheet_signin"]);
   const people = (pred: (r: Row) => boolean) =>
     new Set(fev.filter(pred).map((r) => String(r.guest_key ?? r.user_id ?? r.ip))).size;
   const isUpgrade = (r: Row) => r.variant != null && !SIGNIN_VARIANTS.has(String(r.variant));

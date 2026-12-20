@@ -1,355 +1,210 @@
 import { NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
+import { headers } from "next/headers";
 import { google } from "googleapis";
-import { PDF_MODEL, PDF_MODEL_PREMIUM, extractText, getAnthropic, parseJsonArrayLoose } from "@/lib/anthropic";
-import { checkAndConsume, recordExtraction, refundExtraction } from "@/lib/entitlements";
+import { createClient } from "@/lib/supabase/server";
+import { getSupabase } from "@/lib/supabase";
+import { getPaidStatus } from "@/lib/entitlements";
+import { mergeGrids, type Grid } from "@/lib/gridMerge";
+import { verifyGrid } from "@/lib/sheetToken";
+import { sendTelegramMessage } from "@/lib/telegram";
 
-const SYSTEM_PROMPT = `You are a Visual-to-Excel copier. Analyze the document as a visual grid and reproduce its exact layout.
+/**
+ * Put an extraction into a Google Sheet.
+ *
+ * This route no longer runs the AI. The PDF goes through /api/extract like
+ * every other tool — page gating, parallel slices, the unlock flow, telemetry —
+ * and the browser sends the signed result here. Only grids signed by
+ * /api/extract are accepted (see lib/sheetToken.ts): the sheet is created in
+ * our own Drive and shared by link, so it must never hold arbitrary content.
+ *
+ * Signed-in users only — the same wall as downloading the Excel file.
+ */
 
-**Vision-to-Grid Mapping**
-- Treat the document as a grid. Every visual line (row) in the PDF must become exactly one row in the output.
-- Do not merge cells, skip rows, or rearrange data. Preserve the exact visual order.
+const WATERMARK_TEXT = "Converted free at invoicetodata.com — upgrade to remove this line";
+const MAX_PARTS = 200;
+const MAX_ROWS = 50_000;
+const MAX_COLS = 60;
+const SHEETS_PER_HOUR = 30;
 
-**Row Preservation**
-- Every visual line in the PDF must correspond to one row in the output array.
-- Empty visual rows become a row with nulls or empty strings as needed.
+type Part = { grid: Grid; token: string };
 
-**Column Preservation**
-- If multiple elements (labels, checkboxes, values) appear on the same horizontal line, put each in a separate adjacent cell.
-- For multi-column sections (e.g. "Child 1", "Child 2", "Child 3"), keep values under their respective visual columns. Use null for empty cells.
-
-**Output Format (CRITICAL)**
-- Output ONLY a 2D JSON array: Array<Array<string | null>>.
-- Your entire response MUST start with the character \`[\` and end with the character \`]\`.
-- Example: [ ["Part I", "All Filers", null], ["1", "Tax Year", "2024"], ["2", "Name", "John Doe"] ]
-- Each inner array is one row; each element is one cell (string or null).
-- No markdown backticks, no 'json' prefix, no preamble like "Here is the data".
-- No commentary, summary, or trailing explanation after the array.
-- Do not merge or summarize. Act only as a Visual-to-Excel copier.`;
-
-export const maxDuration = 300; // long documents stream for minutes
-
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
-const NEW_SPREADSHEET_TITLE = "Extracted Data - InvoiceToData";
-
-function toCell(value: unknown): string | null {
-  if (value == null) return null;
-  if (typeof value === "string") return value.trim() || null;
-  return String(value);
-}
-
-function normalizeTo2DArray(parsed: unknown): (string | null)[][] {
-  if (!Array.isArray(parsed) || parsed.length === 0) return [];
-  return parsed.map((row) => {
-    if (!Array.isArray(row)) return [toCell(row)];
-    return row.map(toCell);
-  });
-}
-
-function toSheetsValues(rows: (string | null)[][]): string[][] {
-  return rows.map((row) => row.map((cell) => (cell == null ? "" : String(cell))));
-}
-
-/** Exchange provider_refresh_token for a new Google access token. */
-async function refreshGoogleAccessToken(refreshToken: string): Promise<string> {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
-    throw new Error("Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET");
-  }
-  const body = new URLSearchParams({
-    client_id: clientId,
-    client_secret: clientSecret,
-    refresh_token: refreshToken,
-    grant_type: "refresh_token",
-  });
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: body.toString(),
-  });
-  const data = (await res.json()) as { access_token?: string; error?: string; error_description?: string };
-  if (!res.ok || !data.access_token) {
-    const msg = data.error_description ?? data.error ?? res.statusText;
-    throw new Error(msg || "Failed to refresh Google access token");
-  }
-  return data.access_token;
-}
-
-function isGoogleTokenError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  const code = (err as { response?: { status?: number } })?.response?.status;
-  const dataError = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+function isGrid(v: unknown): v is Grid {
   return (
-    code === 401 ||
-    dataError === "invalid_grant" ||
-    dataError === "invalid_token" ||
-    msg.includes("invalid_grant") ||
-    msg.includes("Token has been expired") ||
-    msg.includes("invalid_token")
+    Array.isArray(v) &&
+    v.every((row) => Array.isArray(row) && row.length <= MAX_COLS && row.every((c) => c === null || typeof c === "string"))
   );
 }
 
-export async function POST(request: Request) {
-  try {
-    const formData = await request.formData();
-    const file = formData.get("file") ?? formData.get("pdf");
+function sheetTitle(fileName: unknown): string {
+  const base =
+    typeof fileName === "string"
+      ? fileName.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80)
+      : "";
+  return `${base || "Extracted data"} — InvoiceToData`;
+}
 
-    if (!file || !(file instanceof File)) {
-      return NextResponse.json(
-        { error: "Missing file. Please upload a PDF." },
-        { status: 400 }
-      );
-    }
+async function createSheet(values: string[][], title: string): Promise<string> {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+  if (!clientId || !clientSecret || !refreshToken) throw new Error("Google credentials are not configured");
 
-    if (file.type !== "application/pdf") {
-      return NextResponse.json(
-        { error: "Only PDF files are supported for this tool." },
-        { status: 400 }
-      );
-    }
+  const auth = new google.auth.OAuth2(
+    clientId,
+    clientSecret,
+    process.env.GOOGLE_REDIRECT_URI ?? "https://developers.google.com/oauthplayground"
+  );
+  auth.setCredentials({ refresh_token: refreshToken });
+  const sheets = google.sheets({ version: "v4", auth });
+  const drive = google.drive({ version: "v3", auth });
 
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    if (buffer.length === 0) {
-      return NextResponse.json(
-        { error: "Uploaded file is empty." },
-        { status: 400 }
-      );
-    }
-    if (buffer.length > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json(
-        { error: "File too large. Please upload a PDF under 5MB." },
-        { status: 413 }
-      );
-    }
+  const created = await sheets.spreadsheets.create({ requestBody: { properties: { title } } });
+  const spreadsheetId = created.data.spreadsheetId;
+  const sheetId = created.data.sheets?.[0]?.properties?.sheetId ?? 0;
+  if (!spreadsheetId) throw new Error("Failed to create spreadsheet");
 
-    const base64 = buffer.toString("base64");
+  // USER_ENTERED so amounts land as numbers and ISO dates as dates — SUM()
+  // works the moment the sheet opens.
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: "A1",
+    valueInputOption: "USER_ENTERED",
+    requestBody: { values },
+  });
 
-    // --- (a) AI Extraction (Claude) → string[][] ---
-    if (!process.env.ANTHROPIC_API_KEY) {
-      return NextResponse.json(
-        { error: "Server is missing ANTHROPIC_API_KEY configuration." },
-        { status: 500 }
-      );
-    }
-
-    // Server-side paywall: consumes one unit; refunded below on AI failure.
-    const entitlement = await checkAndConsume();
-    if (!entitlement.allowed) {
-      return NextResponse.json(
-        { error: entitlement.message, reason: entitlement.reason },
-        { status: entitlement.status }
-      );
-    }
-
-    const isPaidExtract =
-      entitlement.source === "plan" || entitlement.source === "credits";
-    const client = getAnthropic();
-    let aiResponse: Anthropic.Message;
-    try {
-      aiResponse = await client.messages.stream({
-        model: isPaidExtract ? PDF_MODEL_PREMIUM : PDF_MODEL,
-        max_tokens: isPaidExtract ? 128000 : 64000,
-        system: SYSTEM_PROMPT,
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "document",
-                source: { type: "base64", media_type: "application/pdf", data: base64 },
-              },
-            ],
-          },
-        ],
-      }).finalMessage();
-    } catch (err) {
-      await refundExtraction(entitlement);
-      await recordExtraction(entitlement, "pdf-to-gsheet", "failed");
-      if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError) {
-        return NextResponse.json(
-          { error: "Our AI is currently processing a high volume of documents. Please try again in a few seconds." },
-          { status: 503 }
-        );
-      }
-      throw err;
-    }
-
-    const responseText = extractText(aiResponse);
-    if (!responseText.trim()) {
-      await refundExtraction(entitlement);
-      await recordExtraction(entitlement, "pdf-to-gsheet", "failed");
-      return NextResponse.json(
-        { error: "Extraction failed. No content returned from AI." },
-        { status: 500 }
-      );
-    }
-
-    const parsed = parseJsonArrayLoose(responseText);
-    if (parsed == null) {
-      console.error(
-        "[GSheet] JSON parse failed. Stop reason:",
-        aiResponse.stop_reason,
-        "Raw (first 500 chars):",
-        responseText.slice(0, 500)
-      );
-      await refundExtraction(entitlement);
-      await recordExtraction(entitlement, "pdf-to-gsheet", "failed");
-      return NextResponse.json(
-        { error: "Extraction failed. Invalid AI output." },
-        { status: 500 }
-      );
-    }
-
-    const data = normalizeTo2DArray(parsed);
-    const values = toSheetsValues(data);
-    if (values.length === 0) {
-      await refundExtraction(entitlement);
-      await recordExtraction(entitlement, "pdf-to-gsheet", "failed");
-      return NextResponse.json(
-        { error: "No data was extracted from the PDF." },
-        { status: 400 }
-      );
-    }
-    await recordExtraction(entitlement, "pdf-to-gsheet", "success");
-
-    // --- OAuth2 + Sheets + Drive (use provider_refresh_token from session when present) ---
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-    const headerRefreshToken = request.headers.get("X-Google-Refresh-Token")?.trim();
-    const envRefreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-    const refreshToken = headerRefreshToken || envRefreshToken;
-
-    if (!clientId || !clientSecret) {
-      return NextResponse.json(
-        { error: "Server is missing Google OAuth credentials (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)." },
-        { status: 500 }
-      );
-    }
-    if (!refreshToken) {
-      return NextResponse.json(
-        { error: "Google_Token_Expired" },
-        { status: 401 }
-      );
-    }
-
-    const oauth2Client = new google.auth.OAuth2(
-      clientId,
-      clientSecret,
-      process.env.GOOGLE_REDIRECT_URI ?? "https://developers.google.com/oauthplayground"
-    );
-    oauth2Client.setCredentials({ refresh_token: refreshToken });
-
-    const runSheetsAndDrive = async (): Promise<string> => {
-      const sheets = google.sheets({ version: "v4", auth: oauth2Client });
-      const drive = google.drive({ version: "v3", auth: oauth2Client });
-
-      const createRes = await sheets.spreadsheets.create({
-        requestBody: {
-          properties: { title: NEW_SPREADSHEET_TITLE },
-        },
-      });
-
-      const spreadsheetId = createRes.data.spreadsheetId;
-      if (!spreadsheetId) {
-        throw new Error("Failed to create spreadsheet.");
-      }
-
-      await sheets.spreadsheets.values.update({
-        spreadsheetId,
-        range: "Sheet1!A1",
-        valueInputOption: "USER_ENTERED",
-        requestBody: { values },
-      });
-
-      const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
-      const firstSheetId = spreadsheet.data.sheets?.[0]?.properties?.sheetId ?? 0;
-      const endColumnIndex = Math.max(26, values[0]?.length ?? 26);
-
-      await sheets.spreadsheets.batchUpdate({
-        spreadsheetId,
-        requestBody: {
-          requests: [
-            {
-              repeatCell: {
-                range: {
-                  sheetId: firstSheetId,
-                  startRowIndex: 0,
-                  endRowIndex: 1,
-                  startColumnIndex: 0,
-                  endColumnIndex,
-                },
-                cell: {
-                  userEnteredFormat: {
-                    backgroundColor: { red: 227 / 255, green: 242 / 255, blue: 253 / 255 },
-                    textFormat: { bold: true },
-                  },
-                },
-                fields: "userEnteredFormat.backgroundColor,userEnteredFormat.textFormat",
+  const cols = Math.max(1, ...values.map((r) => r.length));
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          repeatCell: {
+            range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: cols },
+            cell: {
+              userEnteredFormat: {
+                backgroundColor: { red: 227 / 255, green: 242 / 255, blue: 253 / 255 },
+                textFormat: { bold: true },
               },
             },
-          ],
+            fields: "userEnteredFormat.backgroundColor,userEnteredFormat.textFormat",
+          },
         },
-      });
+        { updateSheetProperties: { properties: { sheetId, gridProperties: { frozenRowCount: 1 } }, fields: "gridProperties.frozenRowCount" } },
+        { autoResizeDimensions: { dimensions: { sheetId, dimension: "COLUMNS", startIndex: 0, endIndex: cols } } },
+      ],
+    },
+  });
 
-      await drive.permissions.create({
-        fileId: spreadsheetId,
-        requestBody: {
-          role: "reader",
-          type: "anyone",
-        },
-      });
+  await drive.permissions.create({ fileId: spreadsheetId, requestBody: { role: "reader", type: "anyone" } });
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/copy`;
+}
 
-      return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/copy`;
-    };
-
-    let copyUrl: string;
-    try {
-      copyUrl = await runSheetsAndDrive();
-    } catch (firstErr) {
-      if (!isGoogleTokenError(firstErr)) throw firstErr;
-      if (!refreshToken) {
-        return NextResponse.json(
-          { error: "Google_Token_Expired" },
-          { status: 401 }
-        );
-      }
-      try {
-        const newAccessToken = await refreshGoogleAccessToken(refreshToken);
-        oauth2Client.setCredentials({
-          refresh_token: refreshToken,
-          access_token: newAccessToken,
-        });
-        copyUrl = await runSheetsAndDrive();
-      } catch (retryErr) {
-        if (isGoogleTokenError(retryErr)) {
-          return NextResponse.json(
-            { error: "Google_Token_Expired" },
-            { status: 401 }
-          );
-        }
-        throw retryErr;
-      }
-    }
-
-    return NextResponse.json({ success: true, copyUrl, message: "Your sheet is ready. Make a copy to save it to your Drive." });
-  } catch (err) {
-    console.error("[GSheet API] Error:", err);
-    const errMsg = err instanceof Error ? err.message : "";
-    const errData = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-    const isInvalidGrant =
-      errMsg?.includes("invalid_grant") || errData === "invalid_grant";
-    if (isInvalidGrant) {
-      return NextResponse.json(
-        { error: "Google_Token_Expired" },
-        { status: 401 }
+/**
+ * The Drive refresh token dies quietly (revoked, expired) and every sheet then
+ * fails — the old route hid that by logging "success" before the Google step.
+ * Record each failure and alert at most once per 6 hours.
+ */
+async function alertSheetFailure(admin: ReturnType<typeof getSupabase>, userId: string, detail: string) {
+  try {
+    const since = new Date(Date.now() - 6 * 3600_000).toISOString();
+    const { count } = await admin
+      .from("funnel_events")
+      .select("id", { count: "exact", head: true })
+      .eq("event", "sheet_failed")
+      .gte("created_at", since);
+    await admin.from("funnel_events").insert({
+      event: "sheet_failed",
+      tool: "pdf-to-gsheet",
+      user_id: userId,
+      variant: detail.slice(0, 40),
+      path: "/api/gsheet",
+    });
+    if ((count ?? 0) === 0) {
+      await sendTelegramMessage(
+        [
+          "🚨 <b>Google Sheets export is failing</b>",
+          "",
+          `Error: ${detail.replace(/[<>&]/g, "").slice(0, 200)}`,
+          "",
+          "Visitors still get the preview and the Excel download. If this says invalid_grant, GOOGLE_REFRESH_TOKEN needs re-minting.",
+        ].join("\n")
       );
     }
-    const message = errMsg || "An error occurred while creating your Google Sheet.";
+  } catch (e) {
+    console.error("[GSheet] failure alert failed:", e);
+  }
+}
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to open your data in Google Sheets.", reason: "signin" }, { status: 401 });
+  }
+
+  let body: { parts?: unknown; fileName?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  const parts = body.parts;
+  if (!Array.isArray(parts) || parts.length === 0 || parts.length > MAX_PARTS) {
+    return NextResponse.json({ error: "Nothing to put in a sheet." }, { status: 400 });
+  }
+  for (const p of parts as Part[]) {
+    if (!p || !isGrid(p.grid) || !verifyGrid(p.grid, p.token)) {
+      return NextResponse.json({ error: "This result can't be verified. Please convert the file again." }, { status: 400 });
+    }
+  }
+  const grid = mergeGrids((parts as Part[]).map((p) => p.grid));
+  if (grid.length === 0 || grid.length > MAX_ROWS) {
+    return NextResponse.json({ error: "Nothing to put in a sheet." }, { status: 400 });
+  }
+
+  const admin = getSupabase();
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const { count } = await admin
+    .from("funnel_events")
+    .select("id", { count: "exact", head: true })
+    .eq("event", "sheet_created")
+    .eq("user_id", user.id)
+    .gte("created_at", since);
+  if ((count ?? 0) >= SHEETS_PER_HOUR) {
+    return NextResponse.json({ error: "Too many sheets this hour. Please try again later." }, { status: 429 });
+  }
+
+  const { isPaid } = await getPaidStatus(user.id);
+  const values: string[][] = grid.map((row) => row.map((c) => c ?? ""));
+  if (!isPaid) values.push([], [WATERMARK_TEXT]);
+
+  let copyUrl: string;
+  try {
+    copyUrl = await createSheet(values, sheetTitle(body.fileName));
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[GSheet] create failed:", detail);
+    await alertSheetFailure(admin, user.id, detail);
     return NextResponse.json(
-      { error: message },
-      { status: 500 }
+      { error: "Google Sheets is not responding right now. Download the Excel file instead, or try again in a minute." },
+      { status: 502 }
     );
   }
+
+  const h = await headers();
+  const fwd = h.get("x-forwarded-for");
+  const { error } = await admin.from("funnel_events").insert({
+    event: "sheet_created",
+    variant: isPaid ? "paid" : "free",
+    tool: "pdf-to-gsheet",
+    user_id: user.id,
+    ip: (fwd ? fwd.split(",")[0]!.trim() : h.get("x-real-ip"))?.slice(0, 64) ?? null,
+    path: "/api/gsheet",
+  });
+  if (error) console.error("[GSheet] funnel insert failed:", error.message);
+
+  return NextResponse.json({ copyUrl, rows: grid.length });
 }

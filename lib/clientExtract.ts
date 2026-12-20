@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mergeStatementMeta, type StatementMeta } from "@/lib/bankStatement";
+import { mergeGrids } from "@/lib/gridMerge";
 
 /**
  * Client-side extraction call that routes by file size:
@@ -23,6 +24,9 @@ export const FREE_MAX_BYTES = 5 * 1024 * 1024;
 export const PAID_MAX_BYTES = 23 * 1024 * 1024;
 
 export type GridData = (string | null)[][];
+
+/** One server response, with the signature /api/gsheet checks before writing it to a Sheet. */
+export type SignedPart = { grid: GridData; token: string };
 
 /**
  * Count a PDF's pages in the browser (lazy-loads pdf-lib only when needed).
@@ -63,8 +67,16 @@ export type ExtractOutcome =
       truncated?: boolean;
       pagesTotal?: number | null;
       pagesExtracted?: number | null;
+      /** The signed server grids behind `grid`, in page order (one unless chunked). */
+      parts?: SignedPart[];
     }
   | { ok: false; status: number; reason?: string; error: string };
+
+function partsFrom(json: { data?: GridData; sheetToken?: string }): SignedPart[] | undefined {
+  return typeof json.sheetToken === "string" && Array.isArray(json.data)
+    ? [{ grid: json.data, token: json.sheetToken }]
+    : undefined;
+}
 
 export async function extractFileClient(
   file: File,
@@ -106,7 +118,7 @@ export async function extractFileClient(
       });
       const json = await res.json();
       if (res.ok && Array.isArray(json.data)) {
-        return { ok: true, grid: json.data, source: json.source, plan: json.plan, categorized: json.categorized, statement: json.statement ?? null, layoutFallback: json.layoutFallback === true, truncated: json.truncated, pagesTotal: json.pagesTotal, pagesExtracted: json.pagesExtracted };
+        return { ok: true, grid: json.data, source: json.source, plan: json.plan, categorized: json.categorized, statement: json.statement ?? null, layoutFallback: json.layoutFallback === true, truncated: json.truncated, pagesTotal: json.pagesTotal, pagesExtracted: json.pagesExtracted, parts: partsFrom(json) };
       }
       return { ok: false, status: res.status, reason: json?.reason, error: json?.error ?? "Extraction failed." };
     }
@@ -118,7 +130,7 @@ export async function extractFileClient(
     const res = await fetch("/api/extract", { method: "POST", body: formData });
     const json = await res.json();
     if (res.ok && Array.isArray(json.data) && json.data.every((r: unknown) => Array.isArray(r))) {
-      return { ok: true, grid: json.data, source: json.source, plan: json.plan, categorized: json.categorized, statement: json.statement ?? null, layoutFallback: json.layoutFallback === true, truncated: json.truncated, pagesTotal: json.pagesTotal, pagesExtracted: json.pagesExtracted };
+      return { ok: true, grid: json.data, source: json.source, plan: json.plan, categorized: json.categorized, statement: json.statement ?? null, layoutFallback: json.layoutFallback === true, truncated: json.truncated, pagesTotal: json.pagesTotal, pagesExtracted: json.pagesExtracted, parts: partsFrom(json) };
     }
     return { ok: false, status: res.status, reason: json?.reason, error: json?.error ?? "Extraction failed." };
   } catch (err) {
@@ -138,12 +150,6 @@ export async function extractFileClient(
  * a promise we can keep.
  */
 export const CHUNK_PAGES = 12;
-
-/** Rows are identical across chunk boundaries only for the repeated header. */
-function sameRow(a: (string | null)[] | undefined, b: (string | null)[] | undefined): boolean {
-  if (!a || !b || a.length !== b.length) return false;
-  return a.every((cell, i) => (cell ?? "") === (b[i] ?? ""));
-}
 
 type PdfDoc = Awaited<ReturnType<typeof import("pdf-lib").PDFDocument.load>>;
 
@@ -214,8 +220,8 @@ export async function extractDocumentClient(
 
   // Stitch in page order, up to the first hard failure — partial success
   // still beats nothing, but only as a contiguous run from page 1.
-  const merged: GridData = [];
-  let header: (string | null)[] | undefined;
+  const grids: GridData[] = [];
+  const parts: SignedPart[] = [];
   let meta: Extract<ExtractOutcome, { ok: true }> | null = null;
   const statements: (StatementMeta | null | undefined)[] = [];
   let firstError: ExtractOutcome | null = null;
@@ -228,14 +234,10 @@ export async function extractDocumentClient(
     }
     meta = outcome;
     statements.push(outcome.statement);
-    const rows = outcome.grid;
-    if (!header) {
-      header = rows[0];
-      merged.push(...rows);
-    } else {
-      merged.push(...(sameRow(rows[0], header) ? rows.slice(1) : rows));
-    }
+    grids.push(outcome.grid);
+    parts.push(...(outcome.parts ?? []));
   }
+  const merged = mergeGrids(grids);
   if (merged.length === 0) {
     return firstError ?? outcomes.find((o) => o && !o.ok) ?? { ok: false, status: 500, error: "Extraction failed." };
   }
@@ -251,5 +253,6 @@ export async function extractDocumentClient(
     truncated: false,
     pagesTotal: pages,
     pagesExtracted: pages,
+    parts,
   };
 }
