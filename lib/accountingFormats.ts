@@ -61,19 +61,140 @@ type Txn = {
   amount: number;
 };
 
+const MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+};
+
+/** Four-digit year from a 2- or 4-digit field. 26 -> 2026, 98 -> 1998. */
+function fullYear(y: number): number {
+  if (y >= 1000) return y;
+  return y < 70 ? 2000 + y : 1900 + y;
+}
+
+const isoDate = (y: number, m: number, d: number): string | null =>
+  m >= 1 && m <= 12 && d >= 1 && d <= 31
+    ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+    : null;
+
+/** Two numbers and a year, in the order the column was found to use. */
+type NumericDate = { a: number; b: number; year: number };
+
+/**
+ * Split a date cell into its parts without deciding what they mean.
+ *
+ * Returns an ISO string directly for the unambiguous forms — the ISO the
+ * extractor is asked for, and the ones naming the month ("03 Nov 2026",
+ * "Nov 3, 2026"). Returns a NumericDate for the ambiguous all-digit forms,
+ * where 03/11/2026 could be 3 November or 11 March and only the rest of the
+ * column can say which.
+ */
+function splitDate(raw: unknown): { date: string } | { parts: NumericDate } | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s) return null;
+
+  // yyyy-mm-dd (and yyyy/mm/dd) — what BANK_SYSTEM_PROMPT asks for.
+  const isoM = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (isoM) {
+    const d = isoDate(Number(isoM[1]), Number(isoM[2]), Number(isoM[3]));
+    return d ? { date: d } : null;
+  }
+
+  // 03 Nov 2026 / 3-Nov-26 / 03 November 2026
+  const dMonY = s.match(/^(\d{1,2})[\s\-/.]*([A-Za-z]{3,9})[\s\-/.,]*(\d{2,4})$/);
+  if (dMonY) {
+    const m = MONTHS[dMonY[2].toLowerCase().slice(0, 4)] ?? MONTHS[dMonY[2].toLowerCase().slice(0, 3)];
+    const d = m ? isoDate(fullYear(Number(dMonY[3])), m, Number(dMonY[1])) : null;
+    if (d) return { date: d };
+  }
+
+  // Nov 3, 2026 / November 03 2026
+  const monDY = s.match(/^([A-Za-z]{3,9})[\s\-/.]*(\d{1,2})[\s\-/.,]+(\d{2,4})$/);
+  if (monDY) {
+    const m = MONTHS[monDY[1].toLowerCase().slice(0, 4)] ?? MONTHS[monDY[1].toLowerCase().slice(0, 3)];
+    const d = m ? isoDate(fullYear(Number(monDY[3])), m, Number(monDY[2])) : null;
+    if (d) return { date: d };
+  }
+
+  // dd/mm/yyyy or mm/dd/yyyy — order unknown until the column is seen.
+  const num = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  if (num) {
+    const a = Number(num[1]), b = Number(num[2]), year = fullYear(Number(num[3]));
+    if (a >= 1 && a <= 31 && b >= 1 && b <= 31) return { parts: { a, b, year } };
+  }
+
+  return null;
+}
+
+/**
+ * Decide whether an all-digit date column is day-first or month-first.
+ *
+ * Read from the whole column rather than row by row: a value above 12 in one
+ * position rules that position out as the month, and one such row settles the
+ * question for every other row. A statement usually has dozens of dates, so
+ * this resolves in nearly every real file.
+ *
+ * When nothing in the column disambiguates — a short statement whose every
+ * date falls in the first twelve days — it returns "dmy". That is the
+ * convention in India, Pakistan, the UK and South Africa, which is where this
+ * site's converting traffic is, and it is also the ISO-adjacent reading. The
+ * caller is told the choice was a guess so the interface can say so, because
+ * silently posting March entries into November would be worse than the
+ * dropped rows this replaces.
+ */
+function inferDayFirst(parts: NumericDate[]): { dayFirst: boolean; guessed: boolean } {
+  const aOver12 = parts.some((p) => p.a > 12);
+  const bOver12 = parts.some((p) => p.b > 12);
+  if (aOver12 && !bOver12) return { dayFirst: true, guessed: false };
+  if (bOver12 && !aOver12) return { dayFirst: false, guessed: false };
+  // Both over 12 means the column is not a consistent date column at all;
+  // treat it like the undecidable case rather than picking a side.
+  return { dayFirst: true, guessed: true };
+}
+
+/** What a conversion had to assume about the dates, for the interface to report. */
+export type DateReading = { nonIso: boolean; dayFirst: boolean; guessed: boolean };
+
 /**
  * Pull transactions out of the grid.
  *
  * Rows without a date or without any amount are dropped rather than written
  * as zero-value entries — an accounting import treats those as real
  * transactions, and a statement's header or summary lines are not.
+ *
+ * Dates: BANK_SYSTEM_PROMPT asks for yyyy-mm-dd, but it also tells the model
+ * to copy the date as printed when the year cannot be determined, and models
+ * do not comply perfectly. This used to require strict ISO and drop every
+ * other shape, which silently hid the accounting-format buttons on a whole
+ * statement (countTransactions returned 0) or, on a mixed column, silently
+ * left transactions out of a file that did download. Both failures were
+ * invisible to the reader, and the running-balance check cannot catch them
+ * because QIF, IIF and Tally carry no balance.
  */
-function toTransactions(grid: BankGrid): Txn[] {
+function toTransactions(grid: BankGrid, reading?: { out: DateReading }): Txn[] {
   const out: Txn[] = [];
   const hasHeader = grid[0]?.[0]?.toLowerCase?.() === BANK_HEADER[0].toLowerCase();
-  for (const row of grid.slice(hasHeader ? 1 : 0)) {
-    const [rawDate, rawDesc, rawDebit, rawCredit] = row;
-    const date = typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const rows = grid.slice(hasHeader ? 1 : 0);
+
+  // First pass: split every date cell, so the column decides its own order.
+  const split = rows.map((r) => splitDate(r[0]));
+  const ambiguous = split.filter((s): s is { parts: NumericDate } => !!s && "parts" in s).map((s) => s.parts);
+  const { dayFirst, guessed } = inferDayFirst(ambiguous);
+  if (reading) {
+    reading.out = { nonIso: ambiguous.length > 0, dayFirst, guessed: guessed && ambiguous.length > 0 };
+  }
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const [, rawDesc, rawDebit, rawCredit] = row;
+    const s = split[i];
+    let date: string | null = null;
+    if (s && "date" in s) date = s.date;
+    else if (s) {
+      const { a, b, year } = s.parts;
+      date = dayFirst ? isoDate(year, b, a) : isoDate(year, a, b);
+    }
     if (!date) continue;
 
     const debit = parseAmount(rawDebit);
@@ -298,4 +419,19 @@ export function renderFormat(
 /** How many transactions a given grid would export — for an empty-state check. */
 export function countTransactions(grid: BankGrid): number {
   return toTransactions(grid).length;
+}
+
+/**
+ * What the date column turned out to be, for the interface to report.
+ *
+ * Only worth showing when `guessed` is true: the statement's dates were not
+ * ISO and nothing in the column settled day-first against month-first, so the
+ * export assumed day-first. Saying so costs one line and lets the reader
+ * catch a month/day swap before it reaches their ledger; staying quiet would
+ * put the wrong month in their books with no sign anything was assumed.
+ */
+export function readDates(grid: BankGrid): DateReading {
+  const box = { out: { nonIso: false, dayFirst: true, guessed: false } as DateReading };
+  toTransactions(grid, box);
+  return box.out;
 }

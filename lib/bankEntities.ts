@@ -542,6 +542,145 @@ export const BANK_ENTITIES: ReadonlyArray<BankEntity> = [
     accountTypes: ["Savings Account", "Credit Card", "Business"],
   },
 
+  // ─── India, second tier ─────────────────────────────────────────────────
+  //
+  // Added 2026-12-20. The first five Indian pages were the best investment on
+  // the site: over the 90 days to 2026-12-20 they drew 34 clicks on 1,077
+  // impressions, 3.16% CTR, against 0.63% for the eighteen US/DE/GB pages.
+  // Pakistan did better still at 5.43%. South Africa's five, built on the
+  // same day as Pakistan's, landed at 0.41% and page 2-3 — so this batch
+  // follows the two markets with proven page-level results, not the country
+  // CTR table that pointed at South Africa.
+  //
+  // Every domain below was verified by loading the site and reading the
+  // bank's own page title, because the page prints it as "download your
+  // statement from {domain}". Banks whose site refused automated requests
+  // (Bank of Baroda, Union Bank of India, IndusInd) were left out rather than
+  // guessed at — an unverified domain in that sentence sends someone to a
+  // site we have not checked.
+  //
+  // passwordProtected is "unknown" throughout: none of these publish a
+  // statement password convention, and inventing one on their behalf would
+  // put a confident claim in front of someone holding a file that
+  // contradicts it. statementFormats is PDF only for the same reason — PDF
+  // is certain everywhere, nothing else was confirmed for these.
+  {
+    slug: "punjab-national-bank",
+    name: "Punjab National Bank",
+    country: "IN",
+    currency: "INR",
+    domain: "pnbindia.in",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "PNB statements download as PDF from PNB ONE and internet banking. If the file asks for a password, enter it in the converter rather than unlocking the PDF yourself.",
+    accountTypes: ["Savings Account", "Current Account", "Credit Card", "Business"],
+    deepDive:
+      "Punjab National Bank is one of India's largest public sector banks, and its statements reach customers as PDFs from internet banking, the PNB ONE app and by email. Amounts stay in INR and dates in the DD/MM/YYYY convention Indian banking uses, preserved rather than reformatted so the output reconciles against the original without adjustment. PNB statement layouts put several fields into one narration column — transaction type, reference number and counterparty together — and the column widths shift between statement periods, which is where template-based extractors break: the map they were given no longer matches the page. The AI reads the table from the layout itself, so a shift of that kind does not break it. The extracted table carries date, description, debit, credit and the running balance, and that balance is the column worth checking after any conversion — if the closing figure matches the last line of your statement, nothing was dropped. From there the result opens in Excel, or exports as Tally XML, OFX for QuickBooks Online, or QIF for Quicken.",
+  },
+  {
+    slug: "canara-bank",
+    name: "Canara Bank",
+    country: "IN",
+    currency: "INR",
+    domain: "canarabank.com",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "Canara Bank statements download as PDF from net banking and the ai1 app. A password-protected file can be uploaded as it is — the converter asks for the password.",
+    accountTypes: ["Savings Account", "Current Account", "Credit Card", "Business"],
+    deepDive:
+      "Canara Bank serves tens of millions of accounts and delivers statements as PDF through net banking, the ai1 mobile app and email. The PDF is what most people have to hand, particularly for older periods and for accounts where a structured export was never set up. INR amounts and DD/MM/YYYY dates are preserved rather than normalised, so the converted sheet lines up against the statement it came from. The output carries date, description, debit, credit and running balance; comparing that closing balance to the last line of the statement is the check that tells you the extraction captured every row, which a bare list of transactions cannot give you. Scanned and photographed statements convert the same way as downloaded ones, and the result exports to Excel, Tally XML, OFX or QIF.",
+  },
+  {
+    slug: "idfc-first-bank",
+    name: "IDFC FIRST Bank",
+    country: "IN",
+    currency: "INR",
+    domain: "idfcfirstbank.com",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "IDFC FIRST Bank statements download as PDF from net banking and the mobile app. If yours prompts for a password, enter it in the converter instead of re-saving the file.",
+    accountTypes: ["Savings Account", "Current Account", "Credit Card"],
+  },
+  {
+    slug: "idbi-bank",
+    name: "IDBI Bank",
+    country: "IN",
+    currency: "INR",
+    domain: "idbibank.in",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "IDBI Bank provides statement PDFs through internet banking and email. Password-protected downloads can be uploaded exactly as they arrived.",
+    accountTypes: ["Savings Account", "Current Account", "Business"],
+  },
+  {
+    slug: "indian-bank",
+    name: "Indian Bank",
+    country: "IN",
+    currency: "INR",
+    domain: "indianbank.in",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "Indian Bank statements download as PDF from net banking and the IndOASIS app. A locked file can be uploaded as it is — the converter asks for the password.",
+    accountTypes: ["Savings Account", "Current Account", "Business"],
+  },
+  {
+    slug: "rbl-bank",
+    name: "RBL Bank",
+    country: "IN",
+    currency: "INR",
+    domain: "rblbank.com",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "RBL Bank sends credit card and account statements as PDF by email and offers them in net banking. Emailed card statements are often protected — upload the file as it came and enter the password in the converter.",
+    accountTypes: ["Savings Account", "Current Account", "Credit Card"],
+  },
+
+  // ─── Pakistan, second tier ──────────────────────────────────────────────
+  //
+  // Added 2026-12-20. The five Pakistani pages from 2026-10-31 produced 17
+  // clicks on 313 impressions — 5.43%, the best CTR of any group on the site,
+  // at positions 5.7-7.2. See the table in the India block above.
+  //
+  // Askari Bank and The Bank of Punjab were left out: both refused every
+  // automated request, so their domains could not be verified against the
+  // banks' own pages, and this file prints the domain as instructions to the
+  // reader.
+  {
+    slug: "allied-bank",
+    name: "Allied Bank",
+    country: "PK",
+    currency: "PKR",
+    domain: "abl.com",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "Allied Bank statements download as PDF from myABL internet banking and the mobile app. If the file asks for a password, enter it in the converter rather than unlocking it first.",
+    accountTypes: ["Current Account", "Savings Account", "Credit Card", "Business"],
+    deepDive:
+      "Allied Bank is one of Pakistan's largest banks, and its statements come as PDFs from myABL internet banking, the mobile app and by email. Amounts stay in PKR and dates in the DD/MM/YYYY convention Pakistani banking uses, both preserved rather than reformatted so the output reconciles against the original without adjustment. Where an e-statement arrives protected, upload it exactly as it came — the password is entered in the converter and the file is decrypted on your own device, so it never travels to a server. The extracted table carries date, description, debit, credit and the running balance, and that balance is what to check after converting: if the closing figure matches the last line of your statement, nothing was dropped. Output imports into Excel, QuickBooks Online via OFX, Quicken via QIF, or Tally.",
+  },
+  {
+    slug: "faysal-bank",
+    name: "Faysal Bank",
+    country: "PK",
+    currency: "PKR",
+    domain: "faysalbank.com",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "Faysal Bank statements download as PDF from Faysal Digital and arrive by email as e-statements. A protected file can be uploaded as it is.",
+    accountTypes: ["Current Account", "Savings Account", "Credit Card", "Business"],
+  },
+  {
+    slug: "bankislami",
+    name: "BankIslami",
+    country: "PK",
+    currency: "PKR",
+    domain: "bankislami.com.pk",
+    statementFormats: ["PDF"],
+    passwordProtected: "unknown",
+    note: "BankIslami statements download as PDF from internet banking and the mobile app. If yours prompts for a password, enter it in the converter instead of re-saving the file.",
+    accountTypes: ["Current Account", "Savings Account", "Business"],
+  },
+
 ];
 
 /** Lookup helper used by the dynamic route. */

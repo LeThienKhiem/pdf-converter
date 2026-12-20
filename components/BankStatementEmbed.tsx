@@ -8,7 +8,7 @@ import QuotaLimitModal, { type QuotaLimitVariant } from "@/components/QuotaLimit
 import { createClient } from "@/lib/supabase/client";
 import { extractFileClient, PAID_MAX_BYTES, type GridData } from "@/lib/clientExtract";
 import PdfPasswordPrompt from "@/components/PdfPasswordPrompt";
-import { FORMAT_LABELS, renderFormat, countTransactions, type AccountingFormat } from "@/lib/accountingFormats";
+import { FORMAT_LABELS, renderFormat, countTransactions, readDates, type AccountingFormat } from "@/lib/accountingFormats";
 import { prepareFile } from "@/lib/pdfPassword";
 import { downloadQuickBooksCsv } from "@/lib/quickbooks";
 import { savePendingResult, takePendingResult } from "@/lib/pendingResult";
@@ -436,6 +436,23 @@ export default function BankStatementEmbed({
               <p className="text-sm text-slate-600">
                 Or download for your accounting software:
               </p>
+              {/*
+                Shown only when the statement's dates were not ISO and nothing
+                in the column settled day-first against month-first — then the
+                export assumed day-first. One line here is cheap; a silent
+                month/day swap reaches the reader's ledger as entries in the
+                wrong month, and QIF, IIF and Tally carry no balance for the
+                closing-figure check to catch it.
+              */}
+              {readDates(grid).guessed && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  This statement prints dates as numbers only, and every one falls in the
+                  first 12 days of its month — so <strong>day/month order could not be
+                  determined</strong>. The export reads them as day first
+                  (01/02 = 1 February). Check the first row against your statement before
+                  importing.
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {(Object.keys(FORMAT_LABELS) as AccountingFormat[]).map((fmt) => (
                   <button

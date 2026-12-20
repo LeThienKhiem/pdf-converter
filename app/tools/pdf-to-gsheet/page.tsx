@@ -9,9 +9,17 @@ export default function PdfToGsheetPage() {
       <main>
         {/* Narrow container: tool only */}
         <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+          {/*
+            titleAs="h1": this page had no h1 at all — the tool's title
+            rendered as an h2 alongside five more, so the document's subject
+            was stated only in the <title> tag. It sits at position 9.3 on
+            "pdf to google sheets" (1,136 impressions in the 90 days to
+            2026-12-20), which is the page-1 edge where that matters.
+          */}
           <PdfToGsheetTool
-            title="PDF to Google Sheets"
-            subtitle="Upload a PDF. We extract table and invoice data with AI and create a Google Sheet you can copy to your Drive."
+            title="PDF to Google Sheets Converter"
+            titleAs="h1"
+            subtitle="Upload a PDF. We extract table and invoice data with AI and create a Google Sheet you can copy to your Drive — free, no downloads, no reformatting."
             showExcelLink={true}
           />
         </div>

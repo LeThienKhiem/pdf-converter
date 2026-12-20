@@ -131,6 +131,19 @@ function passwordGuidance(entity: BankEntity): PasswordGuidance {
   };
 }
 
+/**
+ * "<Bank> Bank Statements", without saying Bank twice.
+ *
+ * 23 of the 42 entities already carry "Bank" in their name — HDFC Bank, Axis
+ * Bank, Bank of America, Punjab National Bank — and the template appended
+ * another one, so every one of those pages had shipped with "Convert HDFC
+ * Bank Bank Statements to Excel" in its <title> and <h1>. The pages earning
+ * the most clicks on the site were among them.
+ */
+function statementsPhrase(name: string): string {
+  return /\bbank\b/i.test(name) ? `${name} Statements` : `${name} Bank Statements`;
+}
+
 /** Build per-page <title> + meta keyed off the bank entity. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { bank } = await params;
@@ -138,7 +151,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!entity) return { title: "Bank Statement Converter" };
 
   const pageUrl = `${SITE_URL}/tools/bank/${entity.slug}`;
-  const title = `Convert ${entity.name} Bank Statements to Excel — Free AI Converter`;
+  const title = `Convert ${statementsPhrase(entity.name)} to Excel — Free AI Converter`;
   const description = `Convert ${entity.name} (${entity.country}) PDF bank statements to Excel or CSV in seconds. AI-powered, ${passwordGuidance(entity).metaFragment}, ready for Xero/QuickBooks.`;
 
   return {
@@ -285,7 +298,7 @@ export default async function BankStatementLandingPage({ params }: Props) {
             {pw.heroBadge}
           </p>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-            Convert {entity.name} Bank Statements to Excel
+            Convert {statementsPhrase(entity.name)} to Excel
           </h1>
           <p className="mt-4 text-lg text-slate-600 sm:text-xl">
             Free AI-powered converter for {entity.name} PDF statements. Drop the

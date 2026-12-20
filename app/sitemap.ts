@@ -35,7 +35,11 @@ const STATIC_PAGES: { path: string; lastModified: string; priority: number; chan
   // 2026-09-13: paid size cap 25MB -> 23MB in the dropzone copy.
   { path: "/tools/pdf-to-excel", lastModified: "2026-09-13", priority: 1.0, changeFrequency: "weekly" },
   { path: "/tools/bank-statement-to-excel", lastModified: "2026-09-13", priority: 1.0, changeFrequency: "weekly" },
-  { path: "/tools/pdf-to-gsheet", lastModified: "2026-09-12", priority: 0.8, changeFrequency: "monthly" },
+  // 2026-12-20: given an h1 (it had none) and HowTo/Breadcrumb schema. Written
+  // off as dead on 2026-10-18 at 0 impressions; by 2026-12-20 it was the
+  // site's biggest click gainer — 2 -> 38 clicks, pos 9.3 on "pdf to google
+  // sheets" (1,136 imp). Priority raised to match what it now earns.
+  { path: "/tools/pdf-to-gsheet", lastModified: "2026-12-20", priority: 1.0, changeFrequency: "weekly" },
   // 2026-10-03: new, targeting the locked/password-protected phrasings. Nothing
   // links to a page Google has not been told exists, and this one has no
   // inbound history at all.
@@ -61,7 +65,7 @@ const STATIC_PAGES: { path: string; lastModified: string; priority: number; chan
  * lib/bankEntities.ts and app/tools/bank/[bank]/page.tsx, so they all move
  * together and one date is the honest answer for the set.
  */
-const BANK_PAGES_LAST_MODIFIED = "2026-10-31"; // five Pakistani and five South African banks added
+const BANK_PAGES_LAST_MODIFIED = "2026-12-20"; // six more Indian and three more Pakistani banks added
 
 const staticRoutes: MetadataRoute.Sitemap = STATIC_PAGES.map((p) => ({
   url: `${baseUrl}${p.path}`,

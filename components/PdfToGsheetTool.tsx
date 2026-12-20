@@ -14,6 +14,12 @@ const GOOGLE_SHEETS_SCOPES =
 type PdfToGsheetToolProps = {
   title?: string;
   subtitle?: string;
+  /**
+   * Heading level for `title`. Defaults to h2 because the tool is usually
+   * embedded under a page that owns the h1; the page whose whole subject is
+   * this tool passes "h1" so the document is not left without one.
+   */
+  titleAs?: "h1" | "h2";
   showExcelLink?: boolean;
   className?: string;
 };
@@ -21,6 +27,7 @@ type PdfToGsheetToolProps = {
 export default function PdfToGsheetTool({
   title,
   subtitle,
+  titleAs = "h2",
   showExcelLink = true,
   className = "",
 }: PdfToGsheetToolProps) {
@@ -169,10 +176,12 @@ export default function PdfToGsheetTool({
     [file, supabaseBrowser]
   );
 
+  const Heading = titleAs;
+
   return (
     <div className={className}>
       {title && (
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h2>
+        <Heading className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</Heading>
       )}
       {subtitle && <p className="mt-2 text-slate-600">{subtitle}</p>}
 

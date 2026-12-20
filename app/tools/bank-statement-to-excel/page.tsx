@@ -1056,12 +1056,12 @@ export default function BankStatementToExcelPage() {
               </h2>
               <p className="mt-3 text-slate-600">
                 Statement locked?{" "}
-                <a
+                <Link
                   href="/tools/password-protected-bank-statement-to-excel"
                   className="font-medium text-blue-600 hover:underline"
                 >
                   Converting a password-protected bank statement
-                </a>{" "}
+                </Link>{" "}
                 covers how the password is handled without leaving your browser.
               </p>
             </div>

@@ -67,13 +67,15 @@ The converter now writes the file your software imports directly. Same extractio
 | **IIF** | QuickBooks Desktop |
 | **Tally XML** | Tally ERP and TallyPrime |
 
-Upload the PDF once, then pick a format. The transactions, dates, debit and credit columns and running balance are the same in all six — only the file wrapper changes.
+Upload the PDF once, then pick a format. The transactions, dates and debit and credit columns are the same in all six — only the file wrapper changes.
 
-## Why the running balance still matters here
+## How to check nothing was dropped
 
-Every format carries the balance where the statement had one, and that is the check worth making after any import. Compare the closing figure in your software against the last line of the statement. If it matches, every transaction made it across.
+Take the **XLSX** alongside whichever import file you use. The spreadsheet carries the running balance where the statement had one, so you can compare its closing figure against the last line of your statement before you import anything. If it matches, the extraction captured every transaction.
 
-A converter that hands you a bare list of transactions gives you no way to notice a missing one, and a single dropped row surfaces weeks later as a reconciliation that will not close.
+That check belongs on the spreadsheet because the accounting formats mostly cannot carry it: OFX has a ledger-balance field and we fill it, but QIF, IIF and Tally XML have no place for a running balance — they are lists of transactions by design. So the balance is how you verify the extraction, and the import file is what you feed your software once it checks out.
+
+A single dropped row surfaces weeks later as a reconciliation that will not close, which is why it is worth the thirty seconds.
 
 ## QuickBooks: which file to pick
 
@@ -97,6 +99,12 @@ Tally is the common case in India and gets a proper XML import envelope rather t
 
 The bank ledger is named generically, because we do not know your chart of accounts. Tally prompts for an unrecognised ledger on import rather than failing, so you remap it once to the account you actually use.
 
+## Dates
+
+Statements print dates every way imaginable, and the import formats each want their own. The converter reads the date column as a whole to work out whether it is day-first or month-first — a single row with a day above 12 settles it for the file.
+
+When a statement prints dates as numbers only and every one of them falls in the first 12 days of its month, nothing in the file can settle the question. The export reads those as day first and says so on screen, so you can check the first row before importing rather than finding March entries posted into November.
+
 ## Rows that are not transactions
 
 Opening balances, closing balances and summary lines are left out of all four accounting formats, and kept in the spreadsheet.
@@ -111,7 +119,7 @@ Password-protected statement? [That works too](${SITE}/tools/password-protected-
 
 ---
 
-*Formats as of 20 October 2026. QBO and QFX are not offered, for the reason above.*
+*Formats as of 20 October 2026. QBO and QFX are not offered, for the reason above. Updated 20 December 2026: corrected what carries the running balance, and added the note on date order.*
 `,
 };
 
