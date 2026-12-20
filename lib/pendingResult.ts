@@ -1,6 +1,6 @@
 "use client";
 
-import type { GridData } from "@/lib/clientExtract";
+import type { GridData, SignedPart } from "@/lib/clientExtract";
 import type { StatementMeta } from "@/lib/bankStatement";
 
 /**
@@ -10,7 +10,14 @@ import type { StatementMeta } from "@/lib/bankStatement";
  */
 
 export type PendingResult = {
-  grids: { name: string; grid: GridData; statement?: StatementMeta | null; partial?: boolean }[];
+  grids: {
+    name: string;
+    grid: GridData;
+    statement?: StatementMeta | null;
+    partial?: boolean;
+    /** Signed server grids, so a Google Sheet can still be made after the sign-in redirect. */
+    parts?: SignedPart[];
+  }[];
   savedAt: number;
 };
 
