@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { PLANS } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { Coins, CreditCard, ArrowRight } from "lucide-react";
 
@@ -52,7 +53,7 @@ export default async function DashboardPage() {
   const [userRow, transactionsResult] = await Promise.all([
     supabase
       .from("users")
-      .select("credits, plan, plan_expires_at, pages_used")
+      .select("credits, plan, plan_expires_at, pages_used, founding_member")
       .eq("id", user.id)
       .single(),
     supabase
@@ -69,13 +70,16 @@ export default async function DashboardPage() {
   const weekPassExpired =
     rawPlan === "week_pass" && planExpiresAt != null && new Date(planExpiresAt) < new Date();
   const plan = weekPassExpired ? "free" : rawPlan;
+  const foundingMember = Boolean((userRow?.data as { founding_member?: boolean } | null)?.founding_member);
   const planLabel =
     plan === "pro"
-      ? "Pro — 200 pages/month"
+      ? `Pro — ${foundingMember ? PLANS.founding.pages : PLANS.pro.pages} pages/month`
       : plan === "pro_yearly"
-        ? "Pro Yearly — 200 pages/month"
+        ? `Pro Yearly — ${PLANS.pro.pages} pages/month`
+        : plan === "firm"
+          ? `Firm — ${PLANS.firm.pages.toLocaleString("en-US")} pages/month`
         : plan === "week_pass"
-          ? `Week Pass — unlimited until ${planExpiresAt ? new Date(planExpiresAt).toLocaleDateString() : ""}`
+          ? `Week Pass — ${PLANS.weekPass.pages} pages until ${planExpiresAt ? new Date(planExpiresAt).toLocaleDateString() : ""}`
           : "Free — 3 pages/month";
   const transactions: TransactionRow[] = transactionsResult.data ?? [];
 

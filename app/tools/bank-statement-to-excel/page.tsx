@@ -16,6 +16,7 @@ import {
   Building2,
   ArrowRight,
 } from "lucide-react";
+import { PLANS } from "@/lib/plans";
 import { BANK_ENTITIES } from "@/lib/bankEntities";
 import * as XLSX from "xlsx-js-style";
 import {
@@ -713,7 +714,7 @@ export default function BankStatementToExcelPage() {
                     ? `Unlocked — extracting batch ${unlockProgress.done + 1} of ${unlockProgress.total} from your statement…`
                     : "Using Claude to preserve layout…"}
                 </p>
-                <div className="mt-3" role="status" aria-live="polite" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="mt-3" role="status" aria-live="polite">
                   <progress
                     max={100}
                     value={progress}
@@ -746,7 +747,7 @@ export default function BankStatementToExcelPage() {
                   onClick={() => { setQuotaModalVariant("pages_limit"); setShowQuotaModal(true); }}
                   className="rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
                 >
-                  Unlock all {pageNotice.total} pages — $2
+                  Unlock more pages — ${PLANS.weekPass.price}
                 </button>
               </div>
             )}

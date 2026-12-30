@@ -225,13 +225,18 @@ export async function extractDocumentClient(
   let meta: Extract<ExtractOutcome, { ok: true }> | null = null;
   const statements: (StatementMeta | null | undefined)[] = [];
   let firstError: ExtractOutcome | null = null;
+  let chunksRead = 0;
   for (const outcome of outcomes) {
     if (!outcome) break;
     if (!outcome.ok) {
-      if (outcome.status === 422) continue;
+      if (outcome.status === 422) {
+        chunksRead++;
+        continue;
+      }
       firstError = outcome;
       break;
     }
+    chunksRead++;
     meta = outcome;
     statements.push(outcome.statement);
     grids.push(outcome.grid);
@@ -252,7 +257,8 @@ export async function extractDocumentClient(
     statement: mergeStatementMeta(statements),
     truncated: false,
     pagesTotal: pages,
-    pagesExtracted: pages,
+    // Fewer than pagesTotal when a chunk failed or the plan ran out part-way.
+    pagesExtracted: Math.min(chunksRead * CHUNK_PAGES, pages),
     parts,
   };
 }

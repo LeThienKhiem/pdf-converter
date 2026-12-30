@@ -1,35 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, Zap, Shield, Star, Clock, Lock, Crown, Ticket } from "lucide-react";
+import { Building2, Check, Zap, Star, Clock, Lock, Crown, Ticket } from "lucide-react";
 import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabase } from "@/lib/supabase";
 import { PADDLE_PRICES, FOUNDING_MEMBER_CAP } from "@/lib/paddlePrices";
+import { FOUNDING_OFFER_ENDS, FOUNDING_OFFER_ENDS_LABEL, isSubscriptionPlan, PLANS } from "@/lib/plans";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.invoicetodata.com";
 
+const { weekPass, pro, firm, founding } = PLANS;
+const firmPages = firm.pages.toLocaleString("en-US");
+const TITLE = "Pricing: Bank Statement and PDF to Excel Conversion";
+const SUMMARY = `Free: 3 pages a month. Week Pass: $${weekPass.price} for ${weekPass.pages} pages. Pro: $${pro.price}/month for ${pro.pages} pages. Firm: $${firm.price}/month for ${firmPages} pages.`;
+
 export const metadata: Metadata = {
-  title: "Pricing — Invoice OCR & PDF to Excel from $2",
+  title: TITLE,
   description:
-    "Convert PDF invoices and bank statements to Excel. Free 3 pages/month, $2 Week Pass, or Pro from $5/month. 7-day money-back guarantee.",
+    `${SUMMARY} 7-day money-back guarantee.`,
   keywords:
     "invoice OCR pricing, PDF to Excel cost, bank statement converter pricing, invoice automation pricing, cheap invoice OCR",
   alternates: {
     canonical: `${siteUrl}/pricing`,
   },
   openGraph: {
-    title: "Pricing — Invoice OCR & PDF to Excel from $2 | InvoiceToData",
+    title: `${TITLE} | InvoiceToData`,
     description:
-      "Free 3 pages/month, $2 Week Pass, or Pro from $5/month. 7-day money-back guarantee.",
+      SUMMARY,
     url: `${siteUrl}/pricing`,
     type: "website",
     siteName: "InvoiceToData",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Pricing — Invoice OCR & PDF to Excel from $2 | InvoiceToData",
+    title: `${TITLE} | InvoiceToData`,
     description:
-      "Free 3 pages/month, $2 Week Pass, or Pro from $5/month. 7-day money-back guarantee.",
+      SUMMARY,
   },
 };
 
@@ -39,7 +45,7 @@ function PricingStructuredData() {
     "@type": "WebPage",
     name: "InvoiceToData Pricing",
     description:
-      "AI-powered invoice OCR pricing. Free tier, $2 Week Pass, and Pro subscription from $5/month.",
+      SUMMARY,
     url: `${siteUrl}/pricing`,
     mainEntity: {
       "@type": "Product",
@@ -62,25 +68,25 @@ function PricingStructuredData() {
         {
           "@type": "Offer",
           name: "Week Pass",
-          price: "2.00",
+          price: weekPass.price.toFixed(2),
           priceCurrency: "USD",
-          description: "Unlimited conversions for 7 days, one-time payment",
+          description: `${weekPass.pages} pages over ${weekPass.days} days, one-time payment`,
           availability: "https://schema.org/InStock",
         },
         {
           "@type": "Offer",
           name: "Pro Monthly",
-          price: "5.00",
+          price: pro.price.toFixed(2),
           priceCurrency: "USD",
-          description: "200 pages per month, batch-ready, priority processing",
+          description: `${pro.pages} pages per month`,
           availability: "https://schema.org/InStock",
         },
         {
           "@type": "Offer",
-          name: "Pro Yearly",
-          price: "39.00",
+          name: "Firm Monthly",
+          price: firm.price.toFixed(2),
           priceCurrency: "USD",
-          description: "200 pages per month billed yearly — save 35%",
+          description: `${firmPages} pages per month`,
           availability: "https://schema.org/InStock",
         },
       ],
@@ -96,7 +102,7 @@ function PricingStructuredData() {
         name: "How much does InvoiceToData cost?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "InvoiceToData is free for 3 pages every month. Need more? Get a $2 Week Pass (unlimited for 7 days, one-time) or go Pro for $5/month (200 pages/month) — $39/year if billed yearly.",
+          text: SUMMARY,
         },
       },
       {
@@ -104,7 +110,7 @@ function PricingStructuredData() {
         name: "What is the Week Pass?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "The Week Pass is a one-time $2 purchase that unlocks unlimited conversions for 7 days. Perfect for one-off jobs like converting a year of bank statements for a loan application or tax season. It is not a subscription — it simply expires after 7 days.",
+          text: `A one-time $${weekPass.price} purchase that gives you ${weekPass.pages} pages to use within ${weekPass.days} days. It suits one-off jobs, such as converting a year of bank statements for a loan application. It is not a subscription and expires by itself.`,
         },
       },
       {
@@ -156,16 +162,25 @@ function PricingStructuredData() {
   );
 }
 
-async function getFoundingSeatsLeft(): Promise<number> {
+/**
+ * The $3 founding price was emailed to signups in 2026. It is no longer
+ * advertised, but the people who received it can still take it up.
+ */
+async function canClaimFounding(userId: string): Promise<boolean> {
+  if (!PADDLE_PRICES.proFounding || new Date() >= new Date(FOUNDING_OFFER_ENDS)) return false;
   try {
     const admin = getSupabase();
-    const { count } = await admin
-      .from("users")
-      .select("id", { count: "exact", head: true })
-      .eq("founding_member", true);
-    return Math.max(0, FOUNDING_MEMBER_CAP - (count ?? 0));
+    const [offer, members] = await Promise.all([
+      admin
+        .from("email_log")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("email_type", "founding_offer"),
+      admin.from("users").select("id", { count: "exact", head: true }).eq("founding_member", true),
+    ]);
+    return (offer.count ?? 0) > 0 && (members.count ?? 0) < FOUNDING_MEMBER_CAP;
   } catch {
-    return 0;
+    return false;
   }
 }
 
@@ -184,9 +199,11 @@ export default async function PricingPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const foundingSeatsLeft = PADDLE_PRICES.proFounding ? await getFoundingSeatsLeft() : 0;
-  const foundingActive = foundingSeatsLeft > 0;
-  const proPriceId = foundingActive ? PADDLE_PRICES.proFounding : PADDLE_PRICES.proMonthly;
+  const { data: account } = user
+    ? await supabase.from("users").select("plan").eq("id", user.id).single()
+    : { data: null };
+  const subscribed = isSubscriptionPlan(String(account?.plan ?? "free"));
+  const foundingOffer = user && !subscribed ? await canClaimFounding(user.id) : false;
 
   const loginButton = (label: string) => (
     <Link
@@ -212,17 +229,34 @@ export default async function PricingPage() {
         {/* Hero */}
         <div className="text-center max-w-2xl mx-auto mb-16">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Simple Pricing — Start Free, Upgrade from $2
+            Start free. Pay for the pages you need.
           </h1>
           <p className="mt-4 text-lg text-slate-600 leading-relaxed">
-            3 free pages every month. Need more? A one-off{" "}
-            <strong>$2 Week Pass</strong> or <strong>Pro from $5/month</strong>.
-            Every paid plan has a 7-day money-back guarantee — no questions asked.
+            One page of a PDF counts as one page. Every paid plan has a 7-day
+            money-back guarantee.
           </p>
         </div>
 
+        {foundingOffer && user && (
+          <div className="mx-auto mb-12 flex max-w-3xl flex-col items-center gap-4 rounded-2xl border-2 border-[#217346] bg-emerald-50 p-6 text-center">
+            <p className="text-slate-800">
+              <strong>Your founding price is still open.</strong> Pro at ${founding.price}/month with{" "}
+              {founding.pages} pages, for as long as you stay subscribed. Claim it by {FOUNDING_OFFER_ENDS_LABEL}.
+            </p>
+            <PaddleCheckoutButton
+              priceId={PADDLE_PRICES.proFounding}
+              source="pricing:pro_founding"
+              userEmail={user.email ?? undefined}
+              userId={user.id}
+              successMessage={`Welcome to Pro! You have ${founding.pages} pages a month.`}
+            >
+              {`Claim $${founding.price}/month`}
+            </PaddleCheckoutButton>
+          </div>
+        )}
+
         {/* Pricing Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 max-w-7xl mx-auto items-stretch">
           {/* Free Tier */}
           <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm flex flex-col">
             <div className="flex items-center gap-2 text-slate-500 font-medium">
@@ -259,12 +293,12 @@ export default async function PricingPage() {
               Week Pass
             </div>
             <h2 className="mt-4 text-2xl font-bold text-slate-900">
-              $2 <span className="text-base font-medium text-slate-500">once</span>
+              ${weekPass.price} <span className="text-base font-medium text-slate-500">once</span>
             </h2>
-            <p className="mt-1 text-slate-600">unlimited for 7 days</p>
+            <p className="mt-1 text-slate-600">for {weekPass.days} days</p>
             <ul className="mt-6 space-y-4 flex-1">
               <FeatureItem>
-                <strong>Unlimited conversions for 7 days</strong>
+                <strong>{weekPass.pages} pages</strong> to use within {weekPass.days} days
               </FeatureItem>
               <FeatureItem>
                 Perfect for one-off jobs: loan applications, tax season, year-end
@@ -281,120 +315,99 @@ export default async function PricingPage() {
                   userEmail={user.email ?? undefined}
                   userId={user.id}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-4 text-base font-semibold text-white shadow-md transition-all hover:bg-blue-700 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                  successMessage="Your Week Pass is active — unlimited conversions for the next 7 days."
+                  successMessage={`Your Week Pass is active — ${weekPass.pages} pages for the next ${weekPass.days} days.`}
                 >
-                  Get Week Pass — $2
+                  {`Get Week Pass — $${weekPass.price}`}
                 </PaddleCheckoutButton>
               ) : (
-                loginButton("Log In to Get Week Pass — $2")
+                loginButton("Log in to buy")
               )}
             </div>
           </div>
 
           {/* Pro */}
-          <div className="rounded-2xl border-2 border-[#217346] bg-white p-8 shadow-lg flex flex-col relative">
+          <div className="rounded-2xl border-2 border-[#217346] shadow-lg bg-white p-8 flex flex-col relative">
             <div className="absolute -top-3 left-6 rounded-full bg-[#217346] px-3 py-1 text-xs font-semibold text-white">
-              {foundingActive
-                ? `Founding Member — ${foundingSeatsLeft}/${FOUNDING_MEMBER_CAP} seats left`
-                : "Best Value"}
+              For monthly bookkeeping
             </div>
             <div className="flex items-center gap-2 text-[#217346] font-medium">
               <Crown className="h-5 w-5" aria-hidden />
               Pro
             </div>
-            {foundingActive ? (
-              <>
-                <h2 className="mt-4 text-2xl font-bold text-slate-900">
-                  $3<span className="text-base font-medium text-slate-500">/month forever</span>
-                </h2>
-                <p className="mt-1 text-slate-600">
-                  <span className="line-through text-slate-400">$5/month</span>{" "}
-                  — founding price, locked in for life
-                </p>
-              </>
-            ) : (
-              <>
-                <h2 className="mt-4 text-2xl font-bold text-slate-900">
-                  $5<span className="text-base font-medium text-slate-500">/month</span>
-                </h2>
-                <p className="mt-1 text-slate-600">
-                  or <strong>$39/year</strong>{" "}
-                  <span className="text-sm text-emerald-600 font-medium">(save 35%)</span>
-                </p>
-              </>
-            )}
+            <h2 className="mt-4 text-2xl font-bold text-slate-900">
+              ${pro.price}<span className="text-base font-medium text-slate-500">/month</span>
+            </h2>
+            <p className="mt-1 text-slate-600">cancel anytime</p>
             <ul className="mt-6 space-y-4 flex-1">
-              <FeatureItem>
-                <strong>200 pages every month</strong>
-              </FeatureItem>
-              <FeatureItem>QuickBooks-ready CSV export</FeatureItem>
+              <FeatureItem><strong>{pro.pages} pages every month</strong></FeatureItem>
+              <FeatureItem>Up to 20 files at once, 23 MB each</FeatureItem>
+              <FeatureItem>QuickBooks-ready CSV and transaction categories</FeatureItem>
               <FeatureItem>No watermark on exported files</FeatureItem>
-              <FeatureItem>Priority processing — faster results</FeatureItem>
-              <li className="flex items-start gap-3 text-slate-600">
-                <Shield className="h-5 w-5 shrink-0 text-slate-400 mt-0.5" aria-hidden />
-                <span>Secure in-memory processing — zero data retention</span>
-              </li>
-              <FeatureItem>Cancel anytime · 7-day money-back guarantee</FeatureItem>
             </ul>
-            <div className="mt-8 w-full space-y-3">
-              {user?.id ? (
-                <>
-                  <PaddleCheckoutButton
-                    priceId={proPriceId}
-                    source="pricing:pro_monthly"
-                    userEmail={user.email ?? undefined}
-                    userId={user.id}
-                    successMessage="Welcome to Pro! Your account is upgraded — 200 pages/month, QuickBooks export, and no watermarks."
-                  >
-                    {foundingActive
-                      ? "Become a Founding Member — $3/mo"
-                      : "Go Pro — $5/mo"}
-                  </PaddleCheckoutButton>
-                  {!foundingActive && PADDLE_PRICES.proYearly && (
-                    <PaddleCheckoutButton
-                      priceId={PADDLE_PRICES.proYearly}
-                      source="pricing:pro_yearly"
-                      userEmail={user.email ?? undefined}
-                      userId={user.id}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#217346] bg-white px-6 py-3 text-sm font-semibold text-[#217346] shadow-sm transition-all hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                      successMessage="Welcome to Pro Yearly! Your account is upgraded for a full year."
-                    >
-                      Or pay yearly — $39/yr
-                    </PaddleCheckoutButton>
-                  )}
-                </>
+            <div className="mt-8 w-full">
+              {subscribed ? (
+                <Link href="/contact" className="block text-center text-sm font-semibold text-slate-700 underline">
+                  Contact us to change plan
+                </Link>
+              ) : !PADDLE_PRICES.proMonthly ? (
+                <Link href="/contact" className="block text-center text-sm font-semibold text-slate-700 underline">
+                  Contact us to start
+                </Link>
+              ) : user?.id ? (
+                <PaddleCheckoutButton
+                  priceId={PADDLE_PRICES.proMonthly}
+                  source="pricing:pro_monthly"
+                  userEmail={user.email ?? undefined}
+                  userId={user.id}
+                  successMessage={`Welcome to Pro! You have ${pro.pages} pages a month.`}
+                >
+                  {`Get Pro — $${pro.price}/month`}
+                </PaddleCheckoutButton>
               ) : (
-                loginButton(
-                  foundingActive
-                    ? "Log In to Claim Founding Price — $3/mo"
-                    : "Log In to Go Pro — $5/mo"
-                )
+                loginButton("Log in to subscribe")
               )}
             </div>
           </div>
-        </div>
 
-        {/* Legacy credit pack — demoted */}
-        <div className="mt-10 max-w-6xl mx-auto rounded-xl border border-slate-200 bg-slate-50/60 p-5 text-center text-sm text-slate-600">
-          Prefer one-time credits instead? The classic{" "}
-          <strong>50-credit pack is still available for $9.99</strong>{" "}
-          ($0.20/page, never expires).{" "}
-          {user?.id ? (
-            <PaddleCheckoutButton
-              priceId={PADDLE_PRICES.credits50}
-              source="pricing:credits50"
-              userEmail={user.email ?? undefined}
-              userId={user.id}
-              className="ml-1 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50"
-              successMessage="50 credits have been added to your account."
-            >
-              Buy 50 credits
-            </PaddleCheckoutButton>
-          ) : (
-            <Link href="/login" className="font-semibold text-slate-900 underline">
-              Log in to buy
-            </Link>
-          )}
+          {/* Firm */}
+          <div className="rounded-2xl border border-slate-200 shadow-sm bg-white p-8 flex flex-col relative">
+            <div className="flex items-center gap-2 text-[#217346] font-medium">
+              <Building2 className="h-5 w-5" aria-hidden />
+              Firm
+            </div>
+            <h2 className="mt-4 text-2xl font-bold text-slate-900">
+              ${firm.price}<span className="text-base font-medium text-slate-500">/month</span>
+            </h2>
+            <p className="mt-1 text-slate-600">cancel anytime</p>
+            <ul className="mt-6 space-y-4 flex-1">
+              <FeatureItem><strong>{firmPages} pages every month</strong></FeatureItem>
+              <FeatureItem>Everything in Pro</FeatureItem>
+              <FeatureItem>For firms converting statements for many clients</FeatureItem>
+            </ul>
+            <div className="mt-8 w-full">
+              {subscribed ? (
+                <Link href="/contact" className="block text-center text-sm font-semibold text-slate-700 underline">
+                  Contact us to change plan
+                </Link>
+              ) : !PADDLE_PRICES.firmMonthly ? (
+                <Link href="/contact" className="block text-center text-sm font-semibold text-slate-700 underline">
+                  Contact us to start
+                </Link>
+              ) : user?.id ? (
+                <PaddleCheckoutButton
+                  priceId={PADDLE_PRICES.firmMonthly}
+                  source="pricing:firm_monthly"
+                  userEmail={user.email ?? undefined}
+                  userId={user.id}
+                  successMessage={`Welcome to Firm! You have ${firmPages} pages a month.`}
+                >
+                  {`Get Firm — $${firm.price}/month`}
+                </PaddleCheckoutButton>
+              ) : (
+                loginButton("Log in to subscribe")
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Trust Signals */}
@@ -412,7 +425,7 @@ export default async function PricingPage() {
             <Clock className="h-6 w-6 text-slate-400 shrink-0" aria-hidden />
             <div>
               <p className="text-sm font-medium text-slate-900">Results in seconds</p>
-              <p className="text-xs text-slate-500">AI extracts data in under 30 seconds</p>
+              <p className="text-xs text-slate-500">Most short files finish in under a minute</p>
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -473,28 +486,23 @@ export default async function PricingPage() {
                 How much does InvoiceToData cost?
               </dt>
               <dd className="mt-2 text-slate-600">
-                It&apos;s free for 3 pages every month. Need more? Get a $2 Week
-                Pass (unlimited for 7 days, one-time payment) or go Pro for
-                $5/month — $39/year if billed yearly.
+                {SUMMARY}
               </dd>
             </div>
             <div className="rounded-xl border border-slate-200 p-6">
               <dt className="font-semibold text-slate-900">What is the Week Pass?</dt>
               <dd className="mt-2 text-slate-600">
-                A one-time $2 purchase that unlocks unlimited conversions for 7
-                days. Perfect for one-off jobs — converting a year of bank
-                statements for a loan application, tax season, or a year-end
-                cleanup. It is not a subscription and expires by itself.
+                A one-time ${weekPass.price} purchase that gives you {weekPass.pages} pages
+                to use within {weekPass.days} days. It suits one-off jobs, such as
+                converting a year of bank statements for a loan application. It is
+                not a subscription and expires by itself.
               </dd>
             </div>
             <div className="rounded-xl border border-slate-200 p-6">
-              <dt className="font-semibold text-slate-900">
-                What is the Founding Member deal?
-              </dt>
+              <dt className="font-semibold text-slate-900">What happens when I run out of pages?</dt>
               <dd className="mt-2 text-slate-600">
-                The first {FOUNDING_MEMBER_CAP} Pro subscribers lock in $3/month
-                — forever. The price never increases for as long as you stay
-                subscribed. Once the seats are gone, Pro is $5/month.
+                Conversions pause until your next month starts. If you can&apos;t wait,
+                a Week Pass adds {weekPass.pages} pages to your subscription.
               </dd>
             </div>
             <div className="rounded-xl border border-slate-200 p-6">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, FileDown, FileSpreadsheet, FileUp, Loader2 } from "lucide-react";
 import * as XLSX from "xlsx-js-style";
+import { PLANS } from "@/lib/plans";
 import { canGuestConvert, incrementGuestUsage } from "@/lib/pdfUsage";
 import QuotaLimitModal, { type QuotaLimitVariant } from "@/components/QuotaLimitModal";
 import { createClient } from "@/lib/supabase/client";
@@ -471,7 +472,7 @@ export default function BankStatementEmbed({
               className="block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 transition-colors hover:bg-amber-100"
             >
               <strong>First {pageNotice.extracted} of {pageNotice.total} pages extracted.</strong>{" "}
-              Unlock the full {noun} — $2 →
+              Unlock the rest of this {noun} — ${PLANS.weekPass.price} →
             </button>
           )}
           {toSheet && sheetUrl && (
@@ -583,7 +584,7 @@ export default function BankStatementEmbed({
             {footnote ??
               (bankName
                 ? `Converting a whole year of ${bankName} statements? Paid plans unlock batch upload and 23MB files.`
-                : "Long documents or a stack of files? Paid plans start at $2 — full documents, 23MB files, no watermark.")}
+                : `Long documents or a stack of files? Paid plans start at $${PLANS.weekPass.price} — full documents, 23MB files, no watermark.`)}
           </p>
         </div>
       )}

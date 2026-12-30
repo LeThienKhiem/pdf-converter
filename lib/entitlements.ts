@@ -1,6 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabase } from "@/lib/supabase";
+import { isPaidPlan } from "@/lib/plans";
 
 /**
  * Server-side entitlement enforcement for extraction endpoints.
@@ -47,6 +48,8 @@ export type EntitlementGranted = {
   source: "plan" | "credits" | "free_quota" | "guest";
   plan: string;
   remaining: number | null;
+  /** Pages charged to a paid plan, so a failure refunds the same number. */
+  pages: number;
 };
 
 export type Entitlement = EntitlementGranted | EntitlementDenied;
@@ -101,7 +104,7 @@ async function countExtractions(
  * Check and consume one extraction unit. Call BEFORE the AI request;
  * on AI failure call `refundExtraction` so the user is not charged.
  */
-export async function checkAndConsume(): Promise<Entitlement> {
+export async function checkAndConsume(pages = 1): Promise<Entitlement> {
   const ip = await getClientIp();
 
   const supabaseAuth = await createClient();
@@ -146,6 +149,7 @@ export async function checkAndConsume(): Promise<Entitlement> {
       source: "guest",
       plan: "guest",
       remaining: GUEST_LIFETIME_LIMIT - byKey - 1,
+      pages,
     };
   }
 
@@ -160,7 +164,7 @@ export async function checkAndConsume(): Promise<Entitlement> {
   }
 
   const admin = getSupabase();
-  const { data, error } = await admin.rpc("consume_page", { p_user_id: user.id });
+  const { data, error } = await admin.rpc("consume_page", { p_user_id: user.id, p_pages: pages });
   if (error) {
     console.error("[Entitlements] consume_page failed:", error.message);
     // Fail open only on infrastructure errors, never on a clean quota verdict.
@@ -172,6 +176,7 @@ export async function checkAndConsume(): Promise<Entitlement> {
       source: "free_quota",
       plan: "free",
       remaining: null,
+      pages,
     };
   }
 
@@ -190,7 +195,7 @@ export async function checkAndConsume(): Promise<Entitlement> {
       reason: "quota_exceeded",
       message:
         verdict.plan && verdict.plan !== "free"
-          ? "You've reached this period's page limit."
+          ? `This file needs ${pages} page${pages === 1 ? "" : "s"} and your plan has ${verdict.remaining ?? 0} left.`
           : "You're out of free pages this month. Upgrade to keep converting.",
     };
   }
@@ -203,6 +208,7 @@ export async function checkAndConsume(): Promise<Entitlement> {
     source: verdict.source ?? "free_quota",
     plan: verdict.plan ?? "free",
     remaining: verdict.remaining ?? null,
+    pages,
   };
 }
 
@@ -253,7 +259,11 @@ export async function refundExtraction(ent: EntitlementGranted): Promise<void> {
   if (!ent.userId || ent.source === "guest") return;
   try {
     const admin = getSupabase();
-    await admin.rpc("refund_page", { p_user_id: ent.userId, p_source: ent.source });
+    await admin.rpc("refund_page", {
+      p_user_id: ent.userId,
+      p_source: ent.source,
+      p_pages: ent.pages,
+    });
   } catch (err) {
     console.error("[Entitlements] refund failed:", err);
   }
@@ -274,6 +284,6 @@ export async function getPaidStatus(userId: string): Promise<PaidCheck> {
     plan = "free";
   }
   const credits = row.credits ?? 0;
-  const isPaid = plan === "week_pass" || plan === "pro" || plan === "pro_yearly" || credits > 0;
+  const isPaid = isPaidPlan(plan) || credits > 0;
   return { isPaid, plan, credits };
 }

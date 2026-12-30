@@ -31,6 +31,17 @@ export async function analyzePdfPages(
   }
 }
 
+/** Pages a document is charged as. Images and unreadable PDFs count as one. */
+export async function countPages(mimeType: string, base64: string): Promise<number> {
+  if (mimeType !== "application/pdf") return 1;
+  try {
+    const doc = await PDFDocument.load(Buffer.from(base64, "base64"), { ignoreEncryption: true });
+    return Math.max(1, doc.getPageCount());
+  } catch {
+    return 1;
+  }
+}
+
 /**
  * Split a PDF into up to `maxParts` contiguous slices of about `partPages`
  * pages each, so they can be extracted in parallel. Model time grows with

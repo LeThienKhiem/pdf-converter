@@ -15,7 +15,9 @@ import {
 } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabase } from "@/lib/supabase";
-import { analyzePdfPages, splitPdfBase64 } from "@/lib/pdfPages";
+import { analyzePdfPages, countPages, splitPdfBase64 } from "@/lib/pdfPages";
+import { alertExtractionFailure } from "@/lib/salesAlerts";
+import { PLANS } from "@/lib/plans";
 import { signGrid } from "@/lib/sheetToken";
 import {
   BANK_CATEGORIZE_APPENDIX,
@@ -293,7 +295,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Files over 5MB need a paid plan. Get a $2 Week Pass for files up to 23MB.",
+              `Files over 5MB need a paid plan. Get a $${PLANS.weekPass.price} Week Pass for files up to 23MB.`,
             reason: "file_too_large",
           },
           { status: 413 }
@@ -308,8 +310,9 @@ export async function POST(request: Request) {
     }
 
     // Server-side paywall: the ONLY authoritative quota/credit check.
-    // Consumes one unit up front; refunded below if the AI call fails.
-    const entitlement = await checkAndConsume();
+    // Charges a paid plan per page up front; refunded below if the AI call fails.
+    const pageCount = await countPages(mimeType, base64);
+    const entitlement = await checkAndConsume(pageCount);
     if (!entitlement.allowed) {
       return NextResponse.json(
         { error: entitlement.message, reason: entitlement.reason },
@@ -338,7 +341,10 @@ export async function POST(request: Request) {
     // tell the client how much is left — value first, then the upsell.
     let pagesTotal: number | null = null;
     let pagesExtracted: number | null = null;
-    if (!isPaidExtract && mimeType === "application/pdf") {
+    if (isPaidExtract) {
+      pagesTotal = pageCount;
+      pagesExtracted = pageCount;
+    } else if (mimeType === "application/pdf") {
       const analysis = await analyzePdfPages(Buffer.from(base64, "base64"), FREE_MAX_PAGES);
       if (analysis) {
         pagesTotal = analysis.pageCount;
@@ -385,6 +391,10 @@ export async function POST(request: Request) {
         pagesExtracted,
         model,
       });
+      await alertExtractionFailure(
+        err instanceof Anthropic.APIError ? (err.status ?? null) : null,
+        err instanceof Error ? err.message : String(err)
+      );
       if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError) {
         console.warn("[Extract API] Anthropic transient error after retries:", err.status, err.message);
         return NextResponse.json(

@@ -1,4 +1,5 @@
 import { sendTelegramMessage } from "@/lib/telegram";
+import { PLANS } from "@/lib/plans";
 import { getSupabase } from "@/lib/supabase";
 
 /**
@@ -40,8 +41,9 @@ export async function alertPayment(params: {
 }): Promise<void> {
   try {
     const labels: Record<string, string> = {
-      week_pass: "Week Pass ($2, 7 days)",
-      pro: "Pro subscription ($5/mo)",
+      week_pass: `Week Pass ($${PLANS.weekPass.price}, 7 days)`,
+      pro: `Pro subscription ($${PLANS.pro.price}/mo)`,
+      firm: `Firm subscription ($${PLANS.firm.price}/mo)`,
       pro_yearly: "Pro Yearly ($39/yr)",
       pro_founding: "Founding Member ($3/mo for life)",
       credits50: "50-credit pack ($9.99)",
@@ -207,5 +209,38 @@ export async function emailForUser(userId: string): Promise<string | null> {
     return data?.user?.email ?? null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Tell the owner the moment conversions start failing on our side.
+ *
+ * An unusable Anthropic key or a reached spend limit breaks every upload, and
+ * the daily report only says so hours later. Call after the failure has been
+ * recorded. One message per outage hour: it stays quiet when an earlier
+ * ai_error is already in the window.
+ */
+export async function alertExtractionFailure(status: number | null, message: string): Promise<void> {
+  try {
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const { count, error } = await getSupabase()
+      .from("extractions")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "failed")
+      .eq("error_code", "ai_error")
+      .gte("created_at", since);
+    if (!error && (count ?? 0) > 1) return;
+    await sendTelegramMessage(
+      [
+        "🔴 <b>A conversion just failed (AI error)</b>",
+        "",
+        `Status: ${status ?? "no response"}`,
+        esc(message.slice(0, 300)),
+        "",
+        "If this mentions the key, billing or a spend limit, every upload is failing.",
+      ].join("\n")
+    );
+  } catch (err) {
+    console.error("[SalesAlert] extraction alert failed:", err);
   }
 }

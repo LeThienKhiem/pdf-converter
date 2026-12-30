@@ -1,5 +1,6 @@
 "use client";
 
+import { PLANS } from "@/lib/plans";
 import Link from "next/link";
 import BankStatementEmbed from "@/components/BankStatementEmbed";
 
@@ -46,7 +47,7 @@ export default function PdfToGsheetTool({
           output="gsheet"
           noun="document"
           dropLabel="Drop a PDF or photo here, or click to browse"
-          footnote="Long documents or a stack of files? Paid plans start at $2 — full documents, 23MB files, no watermark."
+          footnote={`Long documents or a stack of files? Paid plans start at $${PLANS.weekPass.price} — full documents, 23MB files, no watermark.`}
         />
       </div>
 

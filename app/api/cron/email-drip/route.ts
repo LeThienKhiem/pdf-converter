@@ -6,7 +6,9 @@ import { dripEmail, hasEmailConfig, sendEmail, type DripType } from "@/lib/email
  * Daily onboarding drip (runs from the master cron):
  *   day 0+ → welcome        (signups < 7 days old)
  *   day 2+ → case_study     (signups < 14 days old)
- *   day 5+ → founding_offer (signups < 30 days old)
+ *
+ * founding_offer ($3/month) stopped on 2026-12-30 with the new prices. People
+ * who already received it can claim it until FOUNDING_OFFER_ENDS (lib/plans.ts).
  *
  * Users older than each window never get that email — this avoids blasting
  * the existing user base with automated mail they didn't expect. (Reach the
@@ -22,7 +24,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const STAGES: Array<{ type: DripType; minAgeDays: number; maxAgeDays: number }> = [
   { type: "welcome", minAgeDays: 0, maxAgeDays: 7 },
   { type: "case_study", minAgeDays: 2, maxAgeDays: 14 },
-  { type: "founding_offer", minAgeDays: 5, maxAgeDays: 30 },
 ];
 
 export async function runEmailDrip(): Promise<{

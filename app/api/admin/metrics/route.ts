@@ -1,3 +1,4 @@
+import { isPaidPlan } from "@/lib/plans";
 import { NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { getSupabase } from "@/lib/supabase";
@@ -137,7 +138,7 @@ export async function GET(request: Request) {
   const distinctVisitors = new Set(
     inWindow.map((r) => r.user_id ?? r.guest_key).filter(Boolean)
   ).size;
-  const paidUsers = users.filter((u) => ["week_pass", "pro", "pro_yearly"].includes(String(u.plan))).length;
+  const paidUsers = users.filter((u) => isPaidPlan(String(u.plan))).length;
 
   const funnel = [
     { stage: "Search impressions", count: impressionsTotal },

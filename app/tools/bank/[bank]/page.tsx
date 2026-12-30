@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PLANS } from "@/lib/plans";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BankStatementEmbed from "@/components/BankStatementEmbed";
@@ -587,7 +588,7 @@ export default async function BankStatementLandingPage({ params }: Props) {
               <dd className="mt-2 text-slate-600">
                 Yes. Your first conversion is free with no sign-up, and a free
                 account adds 3 pages every month. Long statements unlock in
-                full with a $2 Week Pass — no subscription.
+                full with a ${PLANS.weekPass.price} Week Pass — no subscription.
               </dd>
             </div>
             <div>

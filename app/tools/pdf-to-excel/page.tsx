@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PLANS } from "@/lib/plans";
 import { canGuestConvert, incrementGuestUsage } from "@/lib/pdfUsage";
 import QuotaLimitModal, { type QuotaLimitVariant } from "@/components/QuotaLimitModal";
 import { createClient } from "@/lib/supabase/client";
@@ -335,7 +336,7 @@ export default function PdfToExcelPage() {
         setProgress((p) => (p < 95 ? 95 : p));
         return;
       }
-      setProgress((p) => Math.min(95, (elapsed / durationMs) * 95));
+      setProgress(Math.min(95, (elapsed / durationMs) * 95));
     }, PROGRESS_TICK_MS);
 
     extractFileClient(selectedFile, "pdf-to-excel", supabase)
@@ -510,7 +511,7 @@ export default function PdfToExcelPage() {
                     ? `Unlocked — extracting batch ${unlockProgress.done + 1} of ${unlockProgress.total} from your document…`
                     : "Using Claude to preserve layout…"}
                 </p>
-                <div className="mt-3" role="status" aria-live="polite" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="mt-3" role="status" aria-live="polite">
                   <progress
                     max={100}
                     value={progress}
@@ -543,7 +544,7 @@ export default function PdfToExcelPage() {
                   onClick={() => { setQuotaModalVariant("pages_limit"); setShowQuotaModal(true); }}
                   className="rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
                 >
-                  Unlock all {pageNotice.total} pages — $2
+                  Unlock more pages — ${PLANS.weekPass.price}
                 </button>
               </div>
             )}

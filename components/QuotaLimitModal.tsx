@@ -8,6 +8,7 @@ import { oauthRedirectTo } from "@/lib/authRedirect";
 import { createClient } from "@/lib/supabase/client";
 import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import { PADDLE_PRICES } from "@/lib/paddlePrices";
+import { PLANS } from "@/lib/plans";
 import { savePendingFile } from "@/lib/pendingFile";
 
 export type QuotaLimitVariant =
@@ -40,24 +41,24 @@ const GUEST_VARIANT_COPY: Record<string, { icon: string; title: string; body: st
 
 const PAID_VARIANT_COPY: Record<string, { title: string; body: string }> = {
   out_of_credits: {
-    title: "You're Out of Free Pages",
-    body: "Keep going right now with a $2 Week Pass — unlimited conversions for 7 days, one-time payment, nothing to cancel.",
+    title: "You're Out of Pages",
+    body: `Keep going right now with a $${PLANS.weekPass.price} Week Pass — ${PLANS.weekPass.pages} pages over 7 days, one-time payment, nothing to cancel.`,
   },
   pro_feature: {
     title: "QuickBooks Export is a Paid Feature",
-    body: "Unlock QuickBooks-ready CSV exports (and unlimited conversions) with a $2 Week Pass — one-time payment, nothing to cancel.",
+    body: `Unlock QuickBooks-ready CSV exports and ${PLANS.weekPass.pages} pages with a $${PLANS.weekPass.price} Week Pass — one-time payment, nothing to cancel.`,
   },
   file_too_large: {
     title: "Files Over 5MB Need a Paid Plan",
-    body: "Big statements and long documents (up to 23MB) are a paid feature. Unlock them with a $2 Week Pass — one-time payment, nothing to cancel.",
+    body: `Big statements and long documents (up to 23MB) are a paid feature. Unlock them with a $${PLANS.weekPass.price} Week Pass — one-time payment, nothing to cancel.`,
   },
   batch: {
     title: "Batch Upload is a Paid Feature",
-    body: "Convert a whole stack of statements at once — one merged Excel file, one sheet per document. Unlock it with a $2 Week Pass.",
+    body: `Convert a whole stack of statements at once — one merged Excel file, one sheet per document. Unlock it with a $${PLANS.weekPass.price} Week Pass.`,
   },
   pages_limit: {
     title: "Free Plan Covers the First 10 Pages",
-    body: "We extracted the first 10 pages of your document. Unlock the full document — and files up to 23MB — with a $2 Week Pass, one-time payment.",
+    body: `We extracted the first 10 pages of your document. Unlock up to ${PLANS.weekPass.pages} pages, and files up to 23MB, with a $${PLANS.weekPass.price} Week Pass. One-time payment.`,
   },
 };
 
@@ -95,6 +96,11 @@ export default function QuotaLimitModal({
 
   const tool = unlockContext?.tool ?? retryContext?.tool ?? null;
   const pagesTotal = unlockContext?.pagesTotal ?? null;
+  // Never promise the whole document when it is longer than the pass.
+  const unlockLabel =
+    pagesTotal != null && pagesTotal <= PLANS.weekPass.pages
+      ? `Unlock all ${pagesTotal} pages`
+      : `Unlock ${PLANS.weekPass.pages} pages`;
 
   useEffect(() => {
     if (!open) return;
@@ -229,13 +235,13 @@ export default function QuotaLimitModal({
                     userId={userId ?? undefined}
                     userEmail={userEmail}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition-all hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                    successMessage="Your Week Pass is active — unlimited conversions for the next 7 days."
+                    successMessage={`Your Week Pass is active — ${PLANS.weekPass.pages} pages for the next 7 days.`}
                     onPurchased={onPurchased}
                     source={`paywall:${variant}`}
                   >
                     {unlockContext
-                      ? `Unlock all ${unlockContext.pagesTotal} pages — $2`
-                      : "Unlock 7 Days Unlimited — $2"}
+                      ? `${unlockLabel} — $${PLANS.weekPass.price}`
+                      : `Get ${PLANS.weekPass.pages} pages for 7 days — $${PLANS.weekPass.price}`}
                   </PaddleCheckoutButton>
                 ) : needsAccountToBuy ? (
                   /*
@@ -261,8 +267,8 @@ export default function QuotaLimitModal({
                     </button>
                     <p className="text-center text-xs text-slate-500">
                       {unlockContext
-                        ? `Your document stays loaded — no re-upload. One click to sign in, then $2 unlocks all ${unlockContext.pagesTotal} pages.`
-                        : "One click to sign in, then $2 — no credit card details stored by us."}
+                        ? `Your document stays loaded — no re-upload. One click to sign in, then $${PLANS.weekPass.price} for ${PLANS.weekPass.pages} pages over 7 days.`
+                        : `One click to sign in, then $${PLANS.weekPass.price} — no credit card details stored by us.`}
                     </p>
                   </>
                 ) : (
@@ -271,7 +277,7 @@ export default function QuotaLimitModal({
                     onClick={() => trackFunnel("paywall_pricing_click", { variant, tool, pagesTotal })}
                     className="rounded-xl bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-blue-700"
                   >
-                    Unlock 7 Days Unlimited — $2
+                    Get {PLANS.weekPass.pages} pages for 7 days — ${PLANS.weekPass.price}
                   </Link>
                 )}
                 <Link
@@ -279,7 +285,7 @@ export default function QuotaLimitModal({
                   onClick={() => trackFunnel("paywall_pricing_click", { variant, tool, pagesTotal })}
                   className="text-center text-sm font-medium text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
                 >
-                  Doing this every month? Pro is $5/mo →
+                  Doing this every month? Pro is ${PLANS.pro.price}/mo →
                 </Link>
               </>
             )}

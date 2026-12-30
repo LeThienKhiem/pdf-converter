@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Environment, Paddle } from "@paddle/paddle-node-sdk";
 import { getSupabase } from "@/lib/supabase";
 import { classifyPriceId, type PurchaseKind } from "@/lib/paddlePrices";
+import { isSubscriptionPlan, PLANS } from "@/lib/plans";
 import { alertCancellation, alertPayment, emailForUser } from "@/lib/salesAlerts";
 import { sendTelegramMessage } from "@/lib/telegram";
 
@@ -18,7 +19,6 @@ import { sendTelegramMessage } from "@/lib/telegram";
  */
 
 const CREDITS_PACK_AMOUNT = 50;
-const WEEK_PASS_DAYS = 7;
 
 /** Normalize Paddle total to USD number (handles cents or decimal string). */
 function toAmountUsd(value: unknown): number | null {
@@ -145,16 +145,23 @@ async function handleTransactionCompleted(data: PaddleEventData) {
   }
 
   if (kind === "week_pass") {
-    const expires = new Date(Date.now() + WEEK_PASS_DAYS * 24 * 60 * 60 * 1000);
-    const { error: updateError } = await supabase
+    const expires = new Date(Date.now() + PLANS.weekPass.days * 24 * 60 * 60 * 1000);
+    const { data: current } = await supabase
       .from("users")
-      .update({
-        plan: "week_pass",
-        plan_expires_at: expires.toISOString(),
-        pages_used: 0,
-        usage_period_start: new Date().toISOString(),
-      })
-      .eq("id", userId);
+      .select("plan, pages_used")
+      .eq("id", userId)
+      .single();
+    // A subscriber buying a pass wants more pages. Switching them to week_pass
+    // would drop them to free in 7 days while they keep paying monthly.
+    const update = isSubscriptionPlan(String(current?.plan))
+      ? { pages_used: Number(current?.pages_used ?? 0) - PLANS.weekPass.pages }
+      : {
+          plan: "week_pass",
+          plan_expires_at: expires.toISOString(),
+          pages_used: 0,
+          usage_period_start: new Date().toISOString(),
+        };
+    const { error: updateError } = await supabase.from("users").update(update).eq("id", userId);
     if (updateError) {
       await alertApplyFailed(userId, kind, amountUsd, updateError.message);
       return NextResponse.json({ error: "Database update failed" }, { status: 500 });
@@ -212,7 +219,7 @@ async function handleSubscriptionActive(data: PaddleEventData) {
 
   const kind = classifyPriceId(getFirstPriceId(data));
   const plan =
-    kind === "pro_yearly" ? "pro_yearly" : kind === "pro" || kind === "pro_founding" ? "pro" : null;
+    kind === "pro_yearly" || kind === "firm" ? kind : kind === "pro" || kind === "pro_founding" ? "pro" : null;
   if (!plan) {
     console.warn("[Paddle] Subscription event with unknown price, ignoring");
     return NextResponse.json({ message: "Unknown subscription price ignored" }, { status: 200 });
@@ -226,7 +233,8 @@ async function handleSubscriptionActive(data: PaddleEventData) {
     pages_used: 0,
     usage_period_start: new Date().toISOString(),
   };
-  if (kind === "pro_founding") update.founding_member = true;
+  // Founding members keep their smaller allowance only while on that price.
+  update.founding_member = kind === "pro_founding";
 
   const { error } = await supabase.from("users").update(update).eq("id", userId);
   if (error) {
@@ -239,16 +247,19 @@ async function handleSubscriptionEnded(data: PaddleEventData, eventType = "subsc
   const userId = getUserId(data);
   const supabase = getSupabase();
 
-  // Prefer userId from customData; fall back to matching the subscription id.
+  // Match the subscription as well as the user: when someone moves from Pro to
+  // Firm, the old subscription ending must not cancel the new one.
   const query = supabase
     .from("users")
     .update({ plan: "free", plan_expires_at: null, paddle_subscription_id: null });
-  const { error } = userId
-    ? await query.eq("id", userId)
-    : await query.eq("paddle_subscription_id", data.id ?? "__none__");
+  const bySubscription = query.eq("paddle_subscription_id", data.id ?? "__none__");
+  const { data: ended, error } = await (userId ? bySubscription.eq("id", userId) : bySubscription).select("id");
 
   if (error) {
     return NextResponse.json({ error: "Database update failed" }, { status: 500 });
+  }
+  if (!ended?.length) {
+    return NextResponse.json({ message: "Not the current subscription, ignored" }, { status: 200 });
   }
   await alertCancellation({
     userId,

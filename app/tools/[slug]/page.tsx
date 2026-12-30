@@ -1,3 +1,4 @@
+import { PLANS } from "@/lib/plans";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getSupabase, hasSupabaseConfig } from "@/lib/supabase";
@@ -184,7 +185,7 @@ export default async function ToolLandingPage({ params }: Props) {
       "@type": "Offer",
       price: "0",
       priceCurrency: "USD",
-      description: "Free tier: 3 pages every month. Week Pass $2, Pro $5/month.",
+      description: `Free tier: 3 pages every month. Week Pass $${PLANS.weekPass.price}, Pro $${PLANS.pro.price}/month.`,
     },
   };
 

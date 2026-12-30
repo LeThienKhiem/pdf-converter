@@ -1,3 +1,4 @@
+import { PLANS } from "@/lib/plans";
 import type { Metadata } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -163,7 +164,7 @@ export default function RootLayout({
                 "@type": "Offer",
                 price: "0",
                 priceCurrency: "USD",
-                description: "Free tier: 3 pages every month. Week Pass $2, Pro $5/month.",
+                description: `Free tier: 3 pages every month. Week Pass $${PLANS.weekPass.price}, Pro $${PLANS.pro.price}/month.`,
               },
               // No aggregateRating here on purpose. It previously claimed
               // 4.8 from 127 ratings, but no rating or review is displayed
@@ -195,7 +196,7 @@ export default function RootLayout({
                   name: "Is the PDF to Excel converter free?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Yes. You get 1 free extraction without signing up, and 3 free pages every month when you create an account. Need more? Get a $2 Week Pass (unlimited for 7 days) or Pro from $5/month.",
+                    text: `Yes. You get 1 free extraction without signing up, and 3 free pages every month when you create an account. Need more? Get a $${PLANS.weekPass.price} Week Pass (${PLANS.weekPass.pages} pages in 7 days) or Pro at $${PLANS.pro.price}/month.`,
                   },
                 },
                 {
