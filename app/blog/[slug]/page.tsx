@@ -14,6 +14,7 @@ type BlogPost = {
   keywords: string | null;
   content: string | null;
   created_at: string;
+  updated_at: string | null;
 };
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.invoicetodata.com";
@@ -24,6 +25,11 @@ function formatDate(iso: string): string {
     month: "long",
     day: "numeric",
   });
+}
+
+/** Last edit, or the publish date when the post was never edited. */
+function lastModified(post: BlogPost): string {
+  return post.updated_at && post.updated_at > post.created_at ? post.updated_at : post.created_at;
 }
 
 /** Extract FAQ items from markdown content (### Question format) */
@@ -57,7 +63,7 @@ function generateStructuredData(post: BlogPost) {
       description: post.meta_description ?? "",
       url: articleUrl,
       datePublished: post.created_at,
-      dateModified: post.created_at,
+      dateModified: lastModified(post),
       author: {
         "@type": "Organization",
         name: "InvoiceToData",
@@ -171,7 +177,7 @@ export default async function BlogSlugPage({ params }: Props) {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from("blogs")
-    .select("id, title, slug, meta_description, keywords, content, created_at")
+    .select("id, title, slug, meta_description, keywords, content, created_at, updated_at")
     .eq("slug", slug)
     .single();
 
@@ -209,6 +215,12 @@ export default async function BlogSlugPage({ params }: Props) {
           <time className="text-sm font-medium text-slate-500" dateTime={post.created_at}>
             {formatDate(post.created_at)}
           </time>
+          {formatDate(lastModified(post)) !== formatDate(post.created_at) && (
+            <span className="text-sm font-medium text-slate-500">
+              {" · Updated "}
+              <time dateTime={lastModified(post)}>{formatDate(lastModified(post))}</time>
+            </span>
+          )}
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             {post.title}
           </h1>

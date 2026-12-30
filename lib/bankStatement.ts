@@ -99,6 +99,13 @@ export function parseAmount(value: unknown): number | null {
 
 const cents = (n: number) => Math.round(n * 100);
 
+/**
+ * Equal to the cent. Half a cent absorbs floating-point noise and nothing
+ * more: statement amounts are exact, so a one-cent gap is a misread digit
+ * (a scan once came back with 625.39 for 625.38 and passed as reconciled).
+ */
+const sameMoney = (a: number, b: number) => Math.abs(a - b) < 0.005;
+
 function amountCell(n: number | null): string | null {
   if (n == null) return null;
   // Two decimals for display; keep more only when the statement printed more.
@@ -228,7 +235,7 @@ function chain(txs: Tx[], sign: 1 | -1, opening: number | null) {
     if (t.balance != null) {
       if (expected != null) {
         checked++;
-        if (Math.abs(cents(expected) - cents(t.balance)) > 1) breaks.push(t.row);
+        if (!sameMoney(expected, t.balance)) breaks.push(t.row);
       }
       running = t.balance;
     } else {
@@ -299,7 +306,7 @@ export function reconcileStatement(
     const signs: (1 | -1)[] = best.checked > 0 ? [best.sign, best.sign === 1 ? -1 : 1] : [1, -1];
     for (const sign of signs) {
       const computed = totalsFor(sign)!;
-      if (Math.abs(cents(computed) - cents(closing)) <= 1) {
+      if (sameMoney(computed, closing)) {
         return { ...base, status: "reconciled", basis: "totals", computedClosing: computed, difference: 0, rowsToCheck: [] };
       }
     }
