@@ -6,8 +6,8 @@ import { runContentRefresh } from "@/app/api/cron/content-refresh/route";
 import { runEmailDrip } from "@/app/api/cron/email-drip/route";
 import { runGscDaily } from "@/app/api/cron/gsc-daily/route";
 import { alertDailyHealth } from "@/lib/salesAlerts";
+import { sendWeeklyReport } from "@/lib/weeklyReport";
 import { runBacklinkTasks } from "@/app/api/cron/backlink-tasks/route";
-import { runSyndicate } from "@/app/api/cron/syndicate/route";
 
 /**
  * Master cron — the ONLY entry registered in vercel.json (Vercel Hobby
@@ -36,6 +36,9 @@ import { runSyndicate } from "@/app/api/cron/syndicate/route";
 
 type TaskName = "informational" | "buyer-intent" | "refresh";
 
+// Unused while scheduled content generation is off (see the note in GET);
+// kept so re-enabling the rotation is a one-line change.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function pickTaskForDay(dayOfWeek: number): TaskName {
   // 0 = Sunday in JS getUTCDay(); see rotation table above.
   if (dayOfWeek === 0) return "refresh";
@@ -127,6 +130,19 @@ export async function GET(request: Request) {
       health = { error: hErr instanceof Error ? hErr.message : "failed" };
     }
 
+    // Weekly targets and KPIs to Telegram, Mondays only. Runs after the
+    // Search Console import above so it reports fresh numbers.
+    let weekly: unknown = null;
+    if (day === 1) {
+      try {
+        weekly = await sendWeeklyReport();
+      } catch (wErr) {
+        console.error("[Master Cron] Weekly report failed:", wErr);
+        weekly = { error: wErr instanceof Error ? wErr.message : "failed" };
+        await sendTelegramMessage("❌ Báo cáo tuần của InvoiceToData bị lỗi, chưa có số liệu tuần này.");
+      }
+    }
+
     // Backlink reminders, Mondays only.
     //
     // /api/cron/backlink-tasks was never registered in vercel.json and never
@@ -188,6 +204,7 @@ export async function GET(request: Request) {
       emailDrip,
       gsc,
       health,
+      weekly,
       backlinks,
       syndication,
     });
