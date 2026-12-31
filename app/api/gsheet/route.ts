@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { google } from "googleapis";
 import { createClient } from "@/lib/supabase/server";
@@ -6,6 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { getPaidStatus } from "@/lib/entitlements";
 import { mergeGrids, type Grid } from "@/lib/gridMerge";
 import { verifyGrid } from "@/lib/sheetToken";
+import { deleteExpiredSheets, sheetsAuth, tagExport } from "@/lib/sheetsDrive";
 import { sendTelegramMessage } from "@/lib/telegram";
 
 /**
@@ -44,17 +45,7 @@ function sheetTitle(fileName: unknown): string {
 }
 
 async function createSheet(values: string[][], title: string): Promise<string> {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-  if (!clientId || !clientSecret || !refreshToken) throw new Error("Google credentials are not configured");
-
-  const auth = new google.auth.OAuth2(
-    clientId,
-    clientSecret,
-    process.env.GOOGLE_REDIRECT_URI ?? "https://developers.google.com/oauthplayground"
-  );
-  auth.setCredentials({ refresh_token: refreshToken });
+  const auth = sheetsAuth();
   const sheets = google.sheets({ version: "v4", auth });
   const drive = google.drive({ version: "v3", auth });
 
@@ -62,6 +53,8 @@ async function createSheet(values: string[][], title: string): Promise<string> {
   const spreadsheetId = created.data.spreadsheetId;
   const sheetId = created.data.sheets?.[0]?.properties?.sheetId ?? 0;
   if (!spreadsheetId) throw new Error("Failed to create spreadsheet");
+  // First, while it is still empty: an untagged sheet would never be deleted.
+  await tagExport(drive, spreadsheetId);
 
   // USER_ENTERED so amounts land as numbers and ISO dates as dates — SUM()
   // works the moment the sheet opens.
@@ -205,6 +198,11 @@ export async function POST(request: Request) {
     path: "/api/gsheet",
   });
   if (error) console.error("[GSheet] funnel insert failed:", error.message);
+
+  // The daily cron does this too; doing it here shortens the wait.
+  after(() =>
+    deleteExpiredSheets().catch((e) => console.error("[GSheet] cleanup failed:", e instanceof Error ? e.message : e))
+  );
 
   return NextResponse.json({ copyUrl, rows: grid.length });
 }

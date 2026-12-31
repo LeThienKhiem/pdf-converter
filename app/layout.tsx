@@ -1,4 +1,5 @@
 import { PLANS } from "@/lib/plans";
+import { FILE_PRIVACY, SHEETS_PRIVACY } from "@/lib/privacyCopy";
 import type { Metadata } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -212,7 +213,7 @@ export default function RootLayout({
                   name: "Do you store my documents?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "We don't keep your uploaded file or Excel output after the conversion. Files are sent to Anthropic, which makes the Claude AI model; by default it deletes them within 30 days and does not train on them. Google Sheets exports are created in our Google Drive and shared with you by link.",
+                    text: `${FILE_PRIVACY} ${SHEETS_PRIVACY}`,
                   },
                 },
                 {

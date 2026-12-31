@@ -488,7 +488,7 @@ export default function BankStatementEmbed({
                 <ExternalLink className="h-4 w-4" aria-hidden />
               </a>
               <p className="mt-2 text-xs text-emerald-900">
-                Google asks you to make a copy — that saves the sheet to your own Drive.
+                Google asks you to make a copy, which saves the sheet to your own Drive. Do it today: we delete our copy within 2 days.
               </p>
             </div>
           )}

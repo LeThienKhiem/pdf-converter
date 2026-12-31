@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FILE_PRIVACY } from "@/lib/privacyCopy";
 
 export const metadata: Metadata = {
   title: "The Fastest Way to Convert PDF Bank Statements to CSV or Excel | Extract Transaction Data",
@@ -38,7 +39,7 @@ export default function ConvertBankStatementsCsvPage() {
             Security and Privacy When Processing Bank Statements
           </h2>
           <p className="mt-4 text-slate-600">
-            We process your files securely and do not store your PDFs or extracted data after the request completes. Your bank statement data is handled in memory for the conversion only, so you can safely convert PDF bank statements to CSV or Excel without leaving sensitive data on our servers.
+            {FILE_PRIVACY}
           </p>
 
           <h2 className="mt-12 text-2xl font-bold text-slate-900">
@@ -46,7 +47,7 @@ export default function ConvertBankStatementsCsvPage() {
           </h2>
           <ol className="mt-4 list-decimal space-y-4 pl-6 text-slate-600">
             <li>
-              <strong className="text-slate-900">Upload your PDF bank statement.</strong> Drag and drop the file (under 5MB). No sign-up required.
+              <strong className="text-slate-900">Upload your PDF bank statement.</strong> Drag and drop the file (up to 5MB on the free plan).
             </li>
             <li>
               <strong className="text-slate-900">Extract with AI.</strong> Our model parses the layout and outputs a table with dates, descriptions, and amounts in the right columns.

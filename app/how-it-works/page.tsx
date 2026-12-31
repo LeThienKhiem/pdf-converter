@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FILE_PRIVACY } from "@/lib/privacyCopy";
 import {
   FileSpreadsheet,
   Upload,
@@ -57,7 +58,7 @@ export default function HowItWorksPage() {
               How to Convert PDF to Excel with AI
             </h1>
             <p className="mt-4 text-lg text-slate-600">
-              This guide explains how our free PDF to Excel converter works, from upload to download. No sign-up required for basic use.
+              This guide explains how our free PDF to Excel converter works, from upload to download. You can see your first result without an account; downloading needs a free one.
             </p>
           </header>
 
@@ -85,7 +86,7 @@ export default function HowItWorksPage() {
               <div>
                 <h3 className="text-lg font-semibold text-slate-900">Step 2: AI extracts the layout</h3>
                 <p className="mt-2 text-slate-600">
-                  Click &quot;Extract&quot; and our tool sends your document to Google&apos;s Powerful AI Model. It analyzes the page as a visual grid and returns a row-by-row, column-by-column representation—so the Excel output matches the original layout. A progress bar shows status; when extraction finishes, you&apos;re ready to download.
+                  Click &quot;Extract&quot; and our tool sends your document to Claude, the AI model made by Anthropic. It analyzes the page as a visual grid and returns a row-by-row, column-by-column representation—so the Excel output matches the original layout. A progress bar shows status; when extraction finishes, you&apos;re ready to download.
                 </p>
               </div>
             </section>
@@ -105,10 +106,10 @@ export default function HowItWorksPage() {
 
           <section className="mt-14 border-t border-slate-200 pt-10" aria-labelledby="tech-heading">
             <h2 id="tech-heading" className="text-2xl font-bold text-slate-900">
-              Technology: Powerful AI Model
+              Technology: Anthropic&apos;s Claude
             </h2>
             <p className="mt-4 text-slate-600">
-              We use Google&apos;s Powerful AI Model for layout-aware document understanding. Unlike plain text extraction, it &quot;sees&quot; the document as a grid—so tables, multi-column sections, and form fields stay in the correct rows and columns. The result is an array of rows (AOA) that we write to Excel with styling, so your PDF structure is preserved in the spreadsheet.
+              We use Anthropic&apos;s Claude for layout-aware document understanding. Unlike plain text extraction, it &quot;sees&quot; the document as a grid—so tables, multi-column sections, and form fields stay in the correct rows and columns. The result is an array of rows (AOA) that we write to Excel with styling, so your PDF structure is preserved in the spreadsheet.
             </p>
           </section>
 
@@ -117,9 +118,9 @@ export default function HowItWorksPage() {
               Common Questions
             </h2>
             <ul className="mt-4 list-inside list-disc space-y-2 text-slate-600">
-              <li><strong>Is there a file size limit?</strong> Yes. Uploads must be under 5MB for reliable processing.</li>
+              <li><strong>Is there a file size limit?</strong> Yes. Free files can be up to 5MB, and files on a paid plan up to 23MB.</li>
               <li><strong>Which document types work best?</strong> Invoices, tax forms (e.g. 1040, W-2), schedules, and any PDF or image with tables or labeled fields.</li>
-              <li><strong>Do you store my files?</strong> No. Documents are processed in memory and not stored after the request.</li>
+              <li><strong>Do you store my files?</strong> {FILE_PRIVACY}</li>
             </ul>
           </section>
 

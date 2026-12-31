@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PLANS } from "@/lib/plans";
+import { FILE_PRIVACY } from "@/lib/privacyCopy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BankStatementEmbed from "@/components/BankStatementEmbed";
@@ -228,7 +229,7 @@ function buildStructuredData(entity: BankEntity, pageUrl: string) {
         name: `Can I convert ${entity.name} statements to Excel for free?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: `Yes. The InvoiceToData converter is free for your first conversion (no signup) and gives 3 free pages every month with a free account. ${entity.name} statements convert in seconds with no template setup.`,
+          text: `Yes. The InvoiceToData converter shows your first result without an account. A free account lets you download it and gives you 3 pages every month. ${entity.name} statements convert in seconds with no template setup.`,
         },
       },
       {
@@ -252,7 +253,7 @@ function buildStructuredData(entity: BankEntity, pageUrl: string) {
         name: `Are my ${entity.name} bank statements secure?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: `Yes. Statements are processed in memory and discarded immediately after extraction. We do not store the PDF or the extracted data, and we do not use your statements to train AI models.`,
+          text: FILE_PRIVACY,
         },
       },
     ],
@@ -377,7 +378,7 @@ export default async function BankStatementLandingPage({ params }: Props) {
             </table>
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            Sample data for illustration — your file is processed in memory and never stored.
+            Sample data for illustration. We don&apos;t keep your file after the conversion.
           </p>
         </section>
 
@@ -558,12 +559,10 @@ export default async function BankStatementLandingPage({ params }: Props) {
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <ShieldCheck className="h-6 w-6 text-blue-600" aria-hidden />
               <h3 className="mt-3 font-semibold text-slate-900">
-                Bank-level privacy
+                Private by design
               </h3>
               <p className="mt-2 text-sm text-slate-600">
-                Your statement is processed in memory and discarded as soon as
-                the response is sent. We never store the PDF or the extracted
-                data, and we don&apos;t use it to train models.
+                {FILE_PRIVACY}
               </p>
             </div>
           </div>
@@ -586,8 +585,9 @@ export default async function BankStatementLandingPage({ params }: Props) {
                 Can I convert {entity.name} statements to Excel for free?
               </dt>
               <dd className="mt-2 text-slate-600">
-                Yes. Your first conversion is free with no sign-up, and a free
-                account adds 3 pages every month. Long statements unlock in
+                Yes. You can convert a first statement and see the result
+                without an account. A free account lets you download it and
+                gives you 3 pages every month. Long statements unlock in
                 full with a ${PLANS.weekPass.price} Week Pass — no subscription.
               </dd>
             </div>
@@ -624,9 +624,7 @@ export default async function BankStatementLandingPage({ params }: Props) {
                 Are my {entity.name} statements stored?
               </dt>
               <dd className="mt-2 text-slate-600">
-                No. Files are processed in memory and discarded immediately
-                after extraction. We do not retain the PDF or the structured
-                data, and we do not train AI models on your content.
+                {FILE_PRIVACY}
               </dd>
             </div>
           </dl>

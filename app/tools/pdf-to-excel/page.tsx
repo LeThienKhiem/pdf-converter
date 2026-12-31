@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PLANS } from "@/lib/plans";
+import { FILE_PRIVACY } from "@/lib/privacyCopy";
 import { canGuestConvert, incrementGuestUsage } from "@/lib/pdfUsage";
 import QuotaLimitModal, { type QuotaLimitVariant } from "@/components/QuotaLimitModal";
 import { createClient } from "@/lib/supabase/client";
@@ -723,7 +724,7 @@ export default function PdfToExcelPage() {
                 </div>
                 <h3 className="mt-4 font-semibold text-slate-900">Secure & Private</h3>
                 <p className="mt-2 text-slate-600">
-                  Your files are processed securely and never stored on our servers. Data is handled in memory and discarded after the request completes.
+                  We don&apos;t keep your file or the Excel output after the conversion.
                 </p>
               </div>
             </div>
@@ -754,7 +755,7 @@ export default function PdfToExcelPage() {
                   Is my data safe?
                 </summary>
                 <p className="pb-4 text-slate-600">
-                  Yes. We do not store your documents. Files are processed in memory and deleted immediately after extraction. Your PDFs and the extracted data are never retained on our servers, so your sensitive invoices and financial data stay private.
+                  {FILE_PRIVACY}
                 </p>
               </details>
               <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
@@ -824,7 +825,7 @@ export default function PdfToExcelPage() {
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col">
                 <h3 className="text-lg font-semibold text-slate-900 mb-3">Invoices &amp; Bills</h3>
                 <p className="text-slate-600 text-sm leading-relaxed flex-1">
-                  Extract vendor details, line items, quantities, unit prices, tax totals, and due dates securely. Perfect for accounts payable, expense tracking, and audit trails. Data is processed in-memory and never stored.
+                  Extract vendor details, line items, quantities, unit prices, tax totals, and due dates securely. Perfect for accounts payable, expense tracking, and audit trails. We don&apos;t keep your file after the conversion.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col">
@@ -857,7 +858,7 @@ export default function PdfToExcelPage() {
               <div className="rounded-xl border border-slate-200 bg-slate-50/30 p-6 sm:p-8">
                 <h3 className="text-xl font-semibold text-slate-900 mb-4">1. Secure Upload</h3>
                 <p className="text-slate-600 leading-relaxed mb-4">
-                  The entire conversion process starts in your browser. Our drag-and-drop upload zone accepts PDFs and common image formats (e.g. PNG, JPEG) so you can upload native digital documents or photos of printed pages. There is no need to email files or send them to a third-party server before processing: the file is transmitted over an encrypted connection to our infrastructure only at the moment you click &quot;Extract.&quot; We do not retain copies of your documents after the request completes. Our system is designed so that each file is processed in isolation and then immediately discarded from memory, giving you full control over your sensitive financial and business data.
+                  The entire conversion process starts in your browser. Our drag-and-drop upload zone accepts PDFs and common image formats (e.g. PNG, JPEG) so you can upload native digital documents or photos of printed pages. The file leaves your browser, over an encrypted connection, only when you click &quot;Extract.&quot; {FILE_PRIVACY}
                 </p>
                 <p className="text-slate-600 leading-relaxed">
                   We recommend keeping files under 5MB for fast, reliable processing. If you have a multi-page or larger document, consider splitting it into smaller PDFs or compressing images before upload. The upload interface works on both desktop and mobile, so you can convert documents from the office or on the go without installing any software.
@@ -893,7 +894,7 @@ export default function PdfToExcelPage() {
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h3 className="text-lg font-semibold text-slate-900 mb-3">What is your data retention policy? Do you store my documents?</h3>
                 <p className="text-slate-600 leading-relaxed">
-                  We do not retain your documents or the extracted data. Our data retention policy is simple: as soon as the conversion request is complete, your file and the resulting spreadsheet data are removed from our systems. Processing is done in-memory where possible, and we do not write uploaded PDFs or output Excel files to long-term storage. We do not use your documents for model training, analytics, or any other purpose. Your uploads and extractions are treated as ephemeral and are deleted immediately after the response is sent to your browser.
+                  {FILE_PRIVACY}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

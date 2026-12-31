@@ -32,7 +32,7 @@ Key features:
 • AI OCR powered by Anthropic Claude
 • Supports PDF, scanned documents, photos
 • Export to Excel or Google Sheets
-• No data stored — processed in memory only
+• Uploaded files are not kept after conversion
 • Free to use
 
 <b>Topics:</b> Artificial Intelligence, SaaS, Productivity, Accounting
@@ -76,7 +76,7 @@ Free AI-powered tool that converts PDF invoices into structured Excel and Google
 <b>URL:</b> ${SITE_URL}
 <b>One-liner:</b> AI-powered invoice OCR that converts PDFs to Excel/Google Sheets instantly
 <b>Description:</b>
-InvoiceToData uses Claude AI to extract structured data from PDF invoices. Upload any invoice and get clean, organized data in Excel or Google Sheets format. No data is stored — everything is processed in memory for maximum privacy.
+InvoiceToData uses Claude AI to extract structured data from PDF invoices. Upload any invoice and get clean, organized data in Excel or Google Sheets format. Uploaded files are not kept after conversion.
 
 <b>Category:</b> Productivity, Finance, Document Processing
 <b>Pricing:</b> Free
@@ -96,7 +96,7 @@ InvoiceToData uses Claude AI to extract structured data from PDF invoices. Uploa
 <b>URL:</b> ${SITE_URL}
 <b>Tagline:</b> AI Invoice OCR — Convert PDF invoices to Excel & Google Sheets
 <b>Description:</b>
-Free AI-powered SaaS tool that uses OCR to extract data from PDF invoices and convert them into structured Excel or Google Sheets. Powered by Claude AI. No data retention — files processed in memory only.
+Free AI-powered SaaS tool that uses OCR to extract data from PDF invoices and convert them into structured Excel or Google Sheets. Powered by Claude AI. Uploaded files are not kept after conversion.
 
 <b>Category:</b> Invoice Processing, OCR, Data Extraction
 <b>Alternatives to:</b> Nanonets, ABBYY, Klippa, Rossum
@@ -143,7 +143,7 @@ A curated list of tools for extracting data from PDF invoices.
 - **URL:** ${SITE_URL}
 - **Features:** AI OCR, PDF to Excel, PDF to Google Sheets
 - **Pricing:** Free
-- **Privacy:** No data stored
+- **Privacy:** Uploaded files are not kept after conversion
 
 ### Others
 - ABBYY FineReader
@@ -187,7 +187,7 @@ I built [InvoiceToData](${SITE_URL}) — a free tool that uses Claude AI to OCR 
 - Next.js frontend
 - Claude AI for OCR
 - Vercel deployment
-- No data retention — processed in memory
+- Uploaded files are not kept after conversion
 
 Try it free: [invoicetodata.com](${SITE_URL})
 </code>
@@ -215,7 +215,7 @@ Try it free: [invoicetodata.com](${SITE_URL})
 InvoiceToData uses Claude AI to OCR any PDF invoice and extract structured data into Excel or Google Sheets. It handles scanned documents, digital PDFs, and even photographed invoices.
 
 Key decisions:
-- No data retention (processed in memory only)
+- Uploaded files are not kept after conversion
 - Free to use
 - Built with Next.js + Vercel
 
@@ -237,7 +237,7 @@ Would love feedback on accuracy and UX. Happy to answer questions!
 <b>URL:</b> ${SITE_URL}
 <b>Category:</b> Invoice Management, OCR, Document Management
 <b>Description:</b>
-AI-powered invoice OCR tool that extracts data from PDF invoices and converts to Excel or Google Sheets. Free, no data stored, powered by Claude AI.
+AI-powered invoice OCR tool that extracts data from PDF invoices and converts to Excel or Google Sheets. Free to try, powered by Claude AI. Uploaded files are not kept after conversion.
 
 3. Submit`,
   },
@@ -254,14 +254,14 @@ AI-powered invoice OCR tool that extracts data from PDF invoices and converts to
 <b>URL:</b> ${SITE_URL}
 <b>Category:</b> Invoice Management Software, OCR Software
 <b>Description:</b>
-InvoiceToData is a free AI-powered tool that converts PDF invoices into structured Excel and Google Sheets data using advanced OCR technology. Powered by Claude AI, it handles scanned, digital, and photographed invoices with high accuracy. No data is retained — all processing happens in memory.
+InvoiceToData is a free AI-powered tool that converts PDF invoices into structured Excel and Google Sheets data using advanced OCR technology. Powered by Claude AI, it handles scanned, digital, and photographed invoices with high accuracy. Uploaded files are not kept after conversion.
 
 <b>Key Features:</b>
 • AI-powered OCR extraction
 • PDF to Excel conversion
 • PDF to Google Sheets
 • Scanned document support
-• Zero data retention
+• Uploaded files are not kept after conversion
 
 3. Upload logo + screenshots
 4. Submit cho review (G2 sẽ verify trong 1-2 tuần)

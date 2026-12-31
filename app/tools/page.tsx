@@ -166,7 +166,7 @@ export default async function ToolsPage() {
               </span>
               <span className="mt-4 font-mono text-sm font-medium text-blue-600">Step 1</span>
               <h3 className="mt-1 text-lg font-semibold text-slate-900">Upload</h3>
-              <p className="mt-2 text-slate-600">Drop your PDF or image (under 5MB). No sign-up required.</p>
+              <p className="mt-2 text-slate-600">Drop your PDF or image. Free files can be up to 5MB.</p>
             </li>
             <li className="flex flex-col items-center text-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-blue-600 bg-white text-blue-600" aria-hidden>

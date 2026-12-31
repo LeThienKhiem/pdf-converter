@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         <h1 className="mt-8 text-3xl font-bold tracking-tight text-slate-900">
           Privacy Policy <span className="font-normal text-slate-500"></span>
         </h1>
-        <p className="mt-2 text-slate-500">Last Updated: February 19, 2026</p>
+        <p className="mt-2 text-slate-500">Last Updated: December 31, 2026</p>
 
         <p className="mt-8 text-slate-600">
           At InvoiceToData, we take your privacy seriously. This policy explains how we handle your data when you use our PDF to Data services.
@@ -40,7 +40,10 @@ export default function PrivacyPage() {
             <h2 className="text-xl font-semibold text-slate-900">2. Data Security &amp; Storage</h2>
             <ul className="mt-2 space-y-2 text-slate-600">
               <li>
-                <strong className="text-slate-900">Automatic Deletion:</strong> All uploaded files and converted data are automatically deleted from our servers after 1 hour (or immediately after your session ends). We do not store your private documents permanently.
+                <strong className="text-slate-900">Automatic Deletion:</strong> We do not keep your uploaded file or your Excel output after the conversion.
+              </li>
+              <li>
+                <strong className="text-slate-900">Google Sheets Exports:</strong> If you choose Google Sheets, we create the sheet in our own Google Drive, where anyone with the link can open it, so that you can copy it to your Drive. We delete our copy within 2 days. Your own copy is not affected.
               </li>
               <li>
                 <strong className="text-slate-900">Encryption:</strong> We use SSL/TLS encryption to protect your data during transit from your device to our server.
@@ -58,7 +61,7 @@ export default function PrivacyPage() {
           <div>
             <h2 className="text-xl font-semibold text-slate-900">4. Third-Party Services</h2>
             <p className="mt-2 text-slate-600">
-              We do not sell, trade, or transfer your files to third parties. We may use trusted third-party services (like payment processors or analytics) that adhere to strict privacy standards.
+              We do not sell your files. To convert a file, we send it to Anthropic, which makes the Claude AI model. By default, Anthropic deletes this data within 30 days and does not train its models on it. We also use Google for Sheets exports, and other services for payments and analytics.
             </p>
             <p className="mt-4 text-slate-600">
               We use Paddle.com as our payment processor. We do not store or collect your payment card details. That information is provided directly to Paddle, whose use of your personal information is governed by their Privacy Policy. We only share necessary billing details (such as email and country) with Paddle to facilitate the transaction and comply with tax regulations.

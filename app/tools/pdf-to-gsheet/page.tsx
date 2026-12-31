@@ -2,6 +2,7 @@
 
 import { Users, Sparkles, Cloud, Receipt, Database, ClipboardCheck, Upload, Scan, FileCheck, ChevronRight } from "lucide-react";
 import PdfToGsheetTool from "@/components/PdfToGsheetTool";
+import { FILE_PRIVACY, SHEETS_PRIVACY } from "@/lib/privacyCopy";
 
 export default function PdfToGsheetPage() {
   return (
@@ -92,8 +93,8 @@ export default function PdfToGsheetPage() {
                 <span className="mt-5 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-transform duration-300 group-hover:scale-110" aria-hidden>
                   <FileCheck className="h-6 w-6" />
                 </span>
-                <h3 className="mt-5 text-xl font-bold text-gray-900">Direct Sync</h3>
-                <p className="mt-2 text-sm text-gray-500">Data appears in your Google Sheet automatically.</p>
+                <h3 className="mt-5 text-xl font-bold text-gray-900">Copy to Drive</h3>
+                <p className="mt-2 text-sm text-gray-500">Open the sheet and save a copy to your own Drive.</p>
               </div>
             </div>
 
@@ -154,7 +155,7 @@ export default function PdfToGsheetPage() {
               <div className="mt-8 space-y-2">
                 <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
                   <summary className="cursor-pointer list-none py-4 font-semibold text-slate-900 marker:contents [&::-webkit-details-marker]:hidden">Is my data safe?</summary>
-                  <p className="pb-4 text-slate-600">Yes. We do not store your documents. Files are processed in memory and deleted immediately after extraction. Your PDFs and extracted data are never retained on our servers.</p>
+                  <p className="pb-4 text-slate-600">{FILE_PRIVACY} {SHEETS_PRIVACY}</p>
                 </details>
                 <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
                   <summary className="cursor-pointer list-none py-4 font-semibold text-slate-900 marker:contents [&::-webkit-details-marker]:hidden">How accurate is the conversion?</summary>
@@ -166,7 +167,7 @@ export default function PdfToGsheetPage() {
                 </details>
                 <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
                   <summary className="cursor-pointer list-none py-4 font-semibold text-slate-900 marker:contents [&::-webkit-details-marker]:hidden">What is the maximum file size?</summary>
-                  <p className="pb-4 text-slate-600">5MB per file for fast, reliable processing. We recommend keeping files under this limit. For larger documents, consider splitting the PDF or compressing images first.</p>
+                  <p className="pb-4 text-slate-600">5MB per file on the free plan and 23MB on a paid plan.</p>
                 </details>
                 <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
                   <summary className="cursor-pointer list-none py-4 font-semibold text-slate-900 marker:contents [&::-webkit-details-marker]:hidden">What AI model do you use?</summary>

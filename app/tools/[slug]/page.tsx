@@ -1,4 +1,5 @@
 import { PLANS } from "@/lib/plans";
+import { FILE_PRIVACY, SHEETS_PRIVACY } from "@/lib/privacyCopy";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getSupabase, hasSupabaseConfig } from "@/lib/supabase";
@@ -143,7 +144,7 @@ export default async function ToolLandingPage({ params }: Props) {
         name: `Is this compliant for ${industry} data?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: "We do not store your documents or extracted data. Files are processed in memory and deleted immediately after extraction, supporting compliance with data minimization and privacy expectations.",
+          text: `${FILE_PRIVACY} For specific regulatory requirements, check our privacy policy against your internal policies.`,
         },
       },
       {
@@ -167,7 +168,7 @@ export default async function ToolLandingPage({ params }: Props) {
         name: `Is my financial and ${industry} data secure?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes. We do not store your documents. Files are processed securely and deleted immediately after extraction. Your data is not retained on our servers.",
+          text: `${FILE_PRIVACY} ${SHEETS_PRIVACY}`,
         },
       },
     ],
@@ -234,7 +235,7 @@ export default async function ToolLandingPage({ params }: Props) {
           </h2>
           <ol className="mt-8 list-decimal space-y-6 pl-6 text-slate-600 sm:pl-8">
             <li>
-              <strong className="text-slate-900">Upload your {industryLower} PDF.</strong> Use the tool above to drag and drop your file or click to browse. We accept invoices, statements, reports, and scanned documents. The file is processed in memory and is not stored on our servers.
+              <strong className="text-slate-900">Upload your {industryLower} PDF.</strong> Use the tool above to drag and drop your file or click to browse. We accept invoices, statements, reports, and scanned documents. We don&apos;t keep the file after the conversion.
             </li>
             <li>
               <strong className="text-slate-900">Let the AI extract and structure the data.</strong> Our system analyzes the layout of your document and maps rows, columns, and headers into a table. Tables, lists, and multi-section layouts are preserved so the output matches your original.
@@ -254,13 +255,13 @@ export default async function ToolLandingPage({ params }: Props) {
             <div>
               <dt className="text-base font-semibold text-slate-900">Is this compliant for {industry} data?</dt>
               <dd className="mt-2 text-slate-600">
-                We do not store your documents or extracted data. Files are processed in memory and deleted immediately after extraction, which supports compliance with data minimization and privacy expectations common in {industryLower} workflows. For specific regulatory requirements, we recommend reviewing our privacy policy and your internal policies.
+                {FILE_PRIVACY} For specific regulatory requirements, check our privacy policy against your internal policies.
               </dd>
             </div>
             <div>
               <dt className="text-base font-semibold text-slate-900">Is my financial and {industry} data secure?</dt>
               <dd className="mt-2 text-slate-600">
-                Yes. We do not store your documents. Files are processed securely and deleted immediately after extraction. Your data is not retained on our servers.
+                {FILE_PRIVACY} {SHEETS_PRIVACY}
               </dd>
             </div>
             <div>

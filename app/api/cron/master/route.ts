@@ -6,6 +6,7 @@ import { runContentRefresh } from "@/app/api/cron/content-refresh/route";
 import { runEmailDrip } from "@/app/api/cron/email-drip/route";
 import { runGscDaily } from "@/app/api/cron/gsc-daily/route";
 import { alertDailyHealth } from "@/lib/salesAlerts";
+import { deleteExpiredSheets } from "@/lib/sheetsDrive";
 import { sendWeeklyReport } from "@/lib/weeklyReport";
 import { runBacklinkTasks } from "@/app/api/cron/backlink-tasks/route";
 
@@ -130,6 +131,22 @@ export async function GET(request: Request) {
       health = { error: hErr instanceof Error ? hErr.message : "failed" };
     }
 
+    // Customers' Google Sheets exports: the site promises they are deleted
+    // within 2 days, so a failure here has to be heard.
+    let sheets: unknown = null;
+    try {
+      const cleaned = await deleteExpiredSheets();
+      sheets = cleaned;
+      if (cleaned.failed > 0) throw new Error(`${cleaned.failed} sheets could not be deleted`);
+    } catch (sErr) {
+      const reason = sErr instanceof Error ? sErr.message : "failed";
+      console.error("[Master Cron] Sheet cleanup failed:", reason);
+      sheets = { error: reason };
+      await sendTelegramMessage(
+        `🔴 <b>Chưa xoá được bảng Google Sheets của khách</b>\n\nLỗi: ${reason.replace(/[<>&]/g, "").slice(0, 200)}\n\nTrang đang hứa xoá trong 2 ngày. Nếu lỗi là invalid_grant thì cần tạo lại GOOGLE_REFRESH_TOKEN.`
+      );
+    }
+
     // Weekly targets and KPIs to Telegram, Mondays only. Runs after the
     // Search Console import above so it reports fresh numbers.
     let weekly: unknown = null;
@@ -204,6 +221,7 @@ export async function GET(request: Request) {
       emailDrip,
       gsc,
       health,
+      sheets,
       weekly,
       backlinks,
       syndication,

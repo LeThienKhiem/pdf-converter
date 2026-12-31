@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSupabase } from "@/lib/supabase";
 import { PADDLE_PRICES, FOUNDING_MEMBER_CAP } from "@/lib/paddlePrices";
 import { FOUNDING_OFFER_ENDS, FOUNDING_OFFER_ENDS_LABEL, isSubscriptionPlan, PLANS } from "@/lib/plans";
+import { FILE_PRIVACY, SHEETS_PRIVACY } from "@/lib/privacyCopy";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.invoicetodata.com";
 
@@ -126,7 +127,7 @@ function PricingStructuredData() {
         name: "Is my invoice data secure?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes. All documents are processed in memory and deleted immediately after extraction. No invoice data is stored on our servers.",
+          text: `${FILE_PRIVACY} ${SHEETS_PRIVACY}`,
         },
       },
       {
@@ -415,9 +416,9 @@ export default async function PricingPage() {
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <Lock className="h-6 w-6 text-slate-400 shrink-0" aria-hidden />
             <div>
-              <p className="text-sm font-medium text-slate-900">Zero data retention</p>
+              <p className="text-sm font-medium text-slate-900">We don&apos;t keep your files</p>
               <p className="text-xs text-slate-500">
-                Files processed in memory, deleted instantly
+                Removed once the conversion is done
               </p>
             </div>
           </div>
@@ -526,9 +527,7 @@ export default async function PricingPage() {
             <div className="rounded-xl border border-slate-200 p-6">
               <dt className="font-semibold text-slate-900">Is my invoice data secure?</dt>
               <dd className="mt-2 text-slate-600">
-                All documents are processed in memory and deleted immediately
-                after extraction. No invoice data is stored on our servers. Your
-                financial data never touches a database.
+                {FILE_PRIVACY} {SHEETS_PRIVACY}
               </dd>
             </div>
           </dl>

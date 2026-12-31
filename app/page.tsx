@@ -2,6 +2,7 @@ import Link from "next/link";
 import BankStatementEmbed from "@/components/BankStatementEmbed";
 import SampleStatement from "@/components/SampleStatement";
 import { PLANS } from "@/lib/plans";
+import { FILE_PRIVACY, SHEETS_PRIVACY } from "@/lib/privacyCopy";
 import {
   ArrowRight,
   Calculator,
@@ -90,7 +91,7 @@ const FAQS = [
   },
   {
     q: "Do you store my documents?",
-    a: "We don't keep your uploaded file or your Excel output after the conversion. To read the document we send it to Anthropic, which makes the Claude AI model. Anthropic says it deletes this data within 30 days by default and does not train its models on it. If you choose Google Sheets, we create the sheet in our own Google Drive and share it by link so that you can copy it.",
+    a: `${FILE_PRIVACY} ${SHEETS_PRIVACY}`,
   },
   {
     q: "Can the AI extract data from password-protected bank statements?",
