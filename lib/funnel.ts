@@ -13,6 +13,7 @@ export const FUNNEL_EVENTS = [
   "unlock_resumed", // came back from Google sign-in, stashed document picked up
   "convert_resumed", // came back from Google sign-in, blocked conversion re-run
   "download_resumed", // came back from Google sign-in, stashed result restored
+  "sample_opened", // looked at the made-up sample result
   "excel_downloaded",
   // Accounting import formats (QIF/OFX/IIF/Tally) — tracked separately from
   // the spreadsheet so the split between them is visible.

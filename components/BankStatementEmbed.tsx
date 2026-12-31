@@ -396,7 +396,7 @@ export default function BankStatementEmbed({
           {file ? file.name : dropLabel ?? (bankName ? `Drop your ${bankName} statement here` : "Drop your PDF here or click to browse")}
         </span>
         <span className="mt-1 text-sm text-slate-500">
-          PDF or photo — first conversion free, no sign-up
+          PDF or photo. See the result free, sign in free to download.
         </span>
       </label>
 

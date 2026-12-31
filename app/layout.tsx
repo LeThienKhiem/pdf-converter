@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     template: "%s | Invoice To Data",
   },
   description:
-    "Convert PDF invoices, bank statements, and receipts to Excel or Google Sheets free. AI OCR extracts tables in seconds — no sign-up needed.",
+    "Convert PDF invoices, bank statements, and receipts to Excel or Google Sheets free. See your first result without an account.",
   keywords: [
     "invoice OCR",
     "PDF to Excel",
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PDF to Excel Free: AI Invoice OCR",
     description:
-      "Convert PDF invoices, bank statements, and receipts to Excel or Google Sheets free. AI OCR extracts tables in seconds — no sign-up needed.",
+      "Convert PDF invoices, bank statements, and receipts to Excel or Google Sheets free. See your first result without an account.",
     url: siteUrl,
     siteName: "InvoiceToData",
     locale: "en_US",
@@ -188,7 +188,7 @@ export default function RootLayout({
                   name: "What file types are supported?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "InvoiceToData accepts PDF files and images (JPEG, PNG, WebP, GIF). Files must be under 15MB with a maximum of 50 pages per document.",
+                    text: "InvoiceToData accepts PDF files and images (JPEG, PNG, WebP, GIF). Free files can be up to 5MB. Paid plans accept files up to 23MB.",
                   },
                 },
                 {
@@ -196,7 +196,7 @@ export default function RootLayout({
                   name: "Is the PDF to Excel converter free?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: `Yes. You get 1 free extraction without signing up, and 3 free pages every month when you create an account. Need more? Get a $${PLANS.weekPass.price} Week Pass (${PLANS.weekPass.pages} pages in 7 days) or Pro at $${PLANS.pro.price}/month.`,
+                    text: `Yes. You can convert 1 document and see the result without an account. A free account lets you download it and gives you 3 pages every month. Need more? Get a $${PLANS.weekPass.price} Week Pass (${PLANS.weekPass.pages} pages in 7 days) or Pro at $${PLANS.pro.price}/month.`,
                   },
                 },
                 {
@@ -212,7 +212,7 @@ export default function RootLayout({
                   name: "Do you store my documents?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "No. All files are processed in memory and deleted immediately after extraction. Your invoices and financial documents are never stored on our servers.",
+                    text: "We don't keep your uploaded file or Excel output after the conversion. Files are sent to Anthropic, which makes the Claude AI model; by default it deletes them within 30 days and does not train on them. Google Sheets exports are created in our Google Drive and shared with you by link.",
                   },
                 },
                 {

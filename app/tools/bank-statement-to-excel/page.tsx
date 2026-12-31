@@ -42,6 +42,7 @@ import { trackFunnel } from "@/lib/funnel";
 import { isBankGrid, reconcileStatement, type StatementMeta } from "@/lib/bankStatement";
 import { bankWorksheet, checksWorksheet } from "@/lib/bankWorkbook";
 import ReconciliationBadge from "@/components/ReconciliationBadge";
+import SampleStatement from "@/components/SampleStatement";
 
 type StatementResult = { name: string; grid: GridData; statement?: StatementMeta | null; partial?: boolean };
 
@@ -621,7 +622,7 @@ export default function BankStatementToExcelPage() {
           AI Bank Statement to Excel Converter
         </h1>
         <p className="mt-2 text-slate-600">
-          Instantly extract tables and transactions from scanned bank statements into clean, ready-to-import CSV/Excel files for seamless reconciliation.
+          Turn PDF or scanned bank statements into Excel or CSV. We check the running balance and mark any row that doesn&apos;t add up.
         </p>
 
         <input
@@ -651,7 +652,7 @@ export default function BankStatementToExcelPage() {
                 : `${batch.length} statements selected`}
           </span>
           <span className="mt-1 text-sm text-slate-500">
-            PDF and images — 5MB free, up to 23MB &amp; batch on paid plans
+            See the result free, sign in free to download. 5MB free, 23MB and batch on paid plans.
           </span>
         </div>
 
@@ -702,6 +703,8 @@ export default function BankStatementToExcelPage() {
                 : "Extract"}
           </button>
         </div>
+
+        {batch.length === 0 && !showResult && <SampleStatement />}
 
         {showProgress && (
           <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-label="Extraction progress">
@@ -898,7 +901,7 @@ export default function BankStatementToExcelPage() {
                 <p className="mt-4 font-mono text-sm font-medium text-blue-600">Step 1</p>
                 <h3 className="mt-1 font-semibold text-slate-900">Upload Your Statement</h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Drag and drop your PDF or scanned bank statement (under 5MB), or click to browse. We accept statements from any bank.
+                  Drag and drop a PDF or photo of your statement, or click to browse. Free files can be up to 5MB, from any bank.
                 </p>
               </div>
               <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -908,7 +911,7 @@ export default function BankStatementToExcelPage() {
                 <p className="mt-4 font-mono text-sm font-medium text-blue-600">Step 2</p>
                 <h3 className="mt-1 font-semibold text-slate-900">AI Extracts Transactions</h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Our AI identifies dates, amounts, descriptions, and running balances—preserving the table layout for clean reconciliation.
+                  AI reads the dates, descriptions, debits, credits, and running balances, then we check that the balances add up.
                 </p>
               </div>
               <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -918,7 +921,7 @@ export default function BankStatementToExcelPage() {
                 <p className="mt-4 font-mono text-sm font-medium text-blue-600">Step 3</p>
                 <h3 className="mt-1 font-semibold text-slate-900">Download for Xero or QuickBooks</h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Get your Excel or CSV file with styled columns. Ready to import into your accounting software—no sign-up required.
+                  Sign in with a free account to download the Excel or CSV file and import it into your accounting software.
                 </p>
               </div>
             </div>
@@ -932,10 +935,10 @@ export default function BankStatementToExcelPage() {
               Traditional OCR treats your statement as plain text, which often breaks transaction tables, misaligns dates and amounts, and loses running balances—making reconciliation tedious. Our converter uses Anthropic&apos;s Claude to understand the document as a visual grid: it recognizes transaction rows, column headers, and sections the way a bookkeeper would, so your Excel output matches the original statement layout and is ready for Xero, QuickBooks, or any accounting workflow.
             </p>
             <p className="mt-4 text-slate-600">
-              Speed and accuracy are critical when you&apos;re closing books or matching bank feeds. AI-based extraction processes statements in seconds and preserves numeric precision and date formats, so you spend less time fixing misread amounts or realigning columns. Whether your source is a downloaded PDF or a scanned statement, you get consistent, reconciliation-ready output. No re-upload or manual tweaks—the same pipeline works across different banks and statement formats.
+              Speed and accuracy are critical when you&apos;re closing books or matching bank feeds. AI-based extraction processes statements in seconds and preserves numeric precision and date formats, so you spend less time fixing misread amounts or realigning columns. It works with downloaded PDFs and scanned statements across different banks and formats. Poor scans can still produce mistakes, which is why we check the balances and mark the rows to review.
             </p>
             <p className="mt-4 text-slate-600">
-              We keep your data private. Files are processed in memory and discarded after extraction, so your bank statements never linger on our servers. That bank-level privacy, combined with layout preservation and export to Excel or CSV, makes this tool a trusted choice for accountants and finance teams who need reliable statement-to-spreadsheet conversion without manual data entry.
+              We don&apos;t keep your statement or the Excel output after the conversion. To read the statement we send it to Anthropic, which makes Claude. By default, Anthropic deletes this data within 30 days and doesn&apos;t train its models on it.
             </p>
           </section>
 
@@ -951,7 +954,7 @@ export default function BankStatementToExcelPage() {
                 </div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-3 mt-4">Extract Running Balances</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  Our AI captures transaction tables with dates, amounts, descriptions, and running balances—exactly as they appear on your statement—so reconciliation is straightforward.
+                  Our AI captures dates, amounts, descriptions, and running balances, then checks each line against the balance your statement prints.
                 </p>
               </div>
               <div className="flex flex-col p-6 bg-white rounded-xl shadow-sm border border-slate-200">
@@ -976,81 +979,12 @@ export default function BankStatementToExcelPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                   <Shield className="h-5 w-5" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-3 mt-4">Bank-Level Privacy</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-3 mt-4">Private by Design</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  Your statements are processed securely and never stored. Data is handled in memory and discarded after the request—so your financial data stays private.
+                  We don&apos;t keep your statement after the conversion, and passwords for locked PDFs never leave your browser.
                 </p>
               </div>
             </div>
-            </div>
-          </section>
-
-          {/* How to Convert Bank Statements to Excel - SEO-rich step-by-step */}
-          <section className="max-w-4xl mx-auto py-12 px-4 sm:px-6" aria-labelledby="how-it-works-heading">
-            <h2 id="how-it-works-heading" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              How to Convert Bank Statements to Excel (Step-by-Step)
-            </h2>
-            <div className="mt-8 space-y-10">
-              <div className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white" aria-hidden>1</span>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">Step 1: Upload Your Statement Securely.</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    Drag and drop your scanned PDF bank statements. Our system uses bank-level encryption, ensuring your financial documents remain completely private and are never stored on our servers.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white" aria-hidden>2</span>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">Step 2: AI Data Extraction.</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    Unlike outdated OCR tools that mess up columns, our advanced AI reads the context of the document. It accurately identifies dates, transaction descriptions, withdrawals, deposits, and running balances, even on multi-page or heavily formatted statements.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white" aria-hidden>3</span>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">Step 3: Download and Reconcile.</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    Instantly download a perfectly formatted Excel (.xlsx) or CSV file. The clean data structure is ready to be directly imported into Xero, QuickBooks, Wave, or your custom accounting spreadsheet.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* FAQ - SEO-rich, fully visible for crawlers */}
-          <section className="max-w-4xl mx-auto py-12 px-4 sm:px-6" aria-labelledby="faq-converter-heading">
-            <h2 id="faq-converter-heading" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Frequently Asked Questions
-            </h2>
-            <div className="mt-8 space-y-8">
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="text-lg font-semibold text-slate-900 mb-3">Is my financial data secure?</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Absolutely. We understand that bank statements contain highly sensitive information. Your files are processed in-memory and instantly deleted from our servers the moment the conversion is complete. We do not store, train on, or look at your documents.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="text-lg font-semibold text-slate-900 mb-3">Can it handle multi-page PDFs?</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Yes! Our AI engine can process lengthy, multi-page statements from any major bank seamlessly.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="text-lg font-semibold text-slate-900 mb-3">Does it work with scanned or low-quality PDFs?</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Yes, our AI-driven extraction is highly resilient and can read scanned documents, photos of statements, and documents with complex watermarks much better than traditional OCR.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="text-lg font-semibold text-slate-900 mb-3">Which accounting software is this compatible with?</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  The output is a standard Excel or CSV file. You can easily map the columns to import the data into QuickBooks Online, Xero, Sage, Wave, and most major ERP systems.
-                </p>
-              </div>
             </div>
           </section>
 
@@ -1124,7 +1058,7 @@ export default function BankStatementToExcelPage() {
                   Is my bank statement data safe?
                 </summary>
                 <p className="pb-4 text-slate-600">
-                  Yes. We do not store your documents. Statements are processed in memory and deleted immediately after extraction. Your PDFs and the extracted data are never retained on our servers, so your bank details stay private—ideal for accountants and finance teams.
+                  We don&apos;t keep your statement or the Excel output after the conversion. We send the statement over an encrypted connection to Anthropic, which makes the Claude AI model. By default, Anthropic deletes this data within 30 days and doesn&apos;t train its models on it.
                 </p>
               </details>
               <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
@@ -1132,7 +1066,7 @@ export default function BankStatementToExcelPage() {
                   Can I use this for Xero or QuickBooks reconciliation?
                 </summary>
                 <p className="pb-4 text-slate-600">
-                  Yes. The tool outputs Excel and CSV with dates, amounts, and descriptions in columns that you can map to your accounting software. Many users import the file into Xero or QuickBooks for bank reconciliation without manual data entry.
+                  Yes. The tool outputs Excel and CSV with dates, amounts, and descriptions in columns that you can map to your accounting software. The columns also map to Sage and Wave.
                 </p>
               </details>
               <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
@@ -1140,15 +1074,15 @@ export default function BankStatementToExcelPage() {
                   Does it work with scanned bank statements?
                 </summary>
                 <p className="pb-4 text-slate-600">
-                  Yes. Our AI handles both digital PDFs and scanned or photographed statements. It recognizes tables, dates, and amounts from the visual layout, so you get accurate extraction even from image-based statements.
+                  Yes. Our AI handles both digital PDFs and scanned or photographed statements. Sharp scans of 300 DPI or more work best. Review the rows marked by the balance check before you import.
                 </p>
               </details>
               <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
                 <summary className="cursor-pointer list-none py-4 font-semibold text-slate-900 marker:contents [&::-webkit-details-marker]:hidden">
-                  What is the maximum file size?
+                  Can it handle multi-page PDFs, and what is the maximum file size?
                 </summary>
                 <p className="pb-4 text-slate-600">
-                  5MB per file for fast, reliable processing. For longer statements, consider splitting the PDF or compressing scans before upload.
+                  Free conversions accept files up to 5MB and extract the first 10 pages. Paid plans accept files up to 23MB and extract every page, within your plan&apos;s page allowance.
                 </p>
               </details>
               <details className="group rounded-xl border border-slate-200 bg-white px-5 shadow-sm">

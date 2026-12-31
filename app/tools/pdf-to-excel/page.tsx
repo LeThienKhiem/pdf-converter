@@ -673,7 +673,7 @@ export default function PdfToExcelPage() {
                 <p className="mt-4 font-mono text-sm font-medium text-blue-600">Step 3</p>
                 <h3 className="mt-1 font-semibold text-slate-900">Download Spreadsheet</h3>
                 <p className="mt-2 text-sm text-slate-600">
-                  Get your Excel file with styled headers and auto-fit columns. No sign-up required.
+                  Sign in with a free account to download your Excel file with styled headers and auto-fit columns.
                 </p>
               </div>
             </div>
@@ -878,7 +878,7 @@ export default function PdfToExcelPage() {
                   The output is delivered as a standard Excel workbook (.xlsx) with one or more sheets, depending on the structure of your source document. Headers and section rows are styled (e.g. bold, light background) for clarity, and column widths are auto-fitted so the spreadsheet is immediately usable. You can open the file in Microsoft Excel, Google Sheets, LibreOffice Calc, or any compatible spreadsheet application. The clean, consistent column layout makes it easy to map fields for import into major ERPs (e.g. SAP, Oracle, Microsoft Dynamics), accounting platforms (e.g. Xero, QuickBooks, Sage), or your own custom databases and reporting tools.
                 </p>
                 <p className="text-slate-600 leading-relaxed">
-                  No sign-up or account is required to download your file. You keep full ownership of the extracted data, and we do not use it for training or any other purpose. If you need to re-run the conversion (for example, after correcting the source PDF), you can upload again and receive a fresh export at any time.
+                  You need a free account to download your file. You keep full ownership of the extracted data, and we do not use it for training or any other purpose. If you need to re-run the conversion (for example, after correcting the source PDF), you can upload again and receive a fresh export at any time.
                 </p>
               </div>
             </div>
